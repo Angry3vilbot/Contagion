@@ -1,5 +1,5 @@
 # Contagion in GO
 
-Go Concurrency Development Project
+Concurrent Development Project
 
-By Brandon Jaroszczak and Mykhailo Balaker
+By Mykhailo Balaker and Brandon Jaroszczak
