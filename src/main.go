@@ -17,6 +17,19 @@ const (
 const gridX = 10
 const gridY = 10
 const loopCount = 10
+const infectionChance = 30
+const progressionChance = 30
+
+var offsets = [8][2]int{
+	{-1, -1},
+	{-1, 0},
+	{-1, 1},
+	{0, -1},
+	{0, 1},
+	{1, -1},
+	{1, 0},
+	{1, 1},
+}
 
 func printGrid(grid [gridX][gridY]State) {
 	for row := range grid {
@@ -28,62 +41,59 @@ func printGrid(grid [gridX][gridY]State) {
 	fmt.Println()
 }
 
-func main() {
-	// 0 = empty
-	// 1 = occupied and not infected
-	// 2 = infected
-	// 3 = infected and contagious
-
-	var grid = [gridX][gridY]State{}
-
+func initGrid(grid *[gridX][gridY]State) {
 	for row := range gridX {
 		for col := range gridY {
 			num := rand.IntN(100)
-			if num >= 50 {
+			switch {
+			case num >= 50:
 				grid[row][col] = EMPTY
-			} else if num >= 15 {
+			case num >= 15:
 				grid[row][col] = HEALTHY
-			} else if num >= 5 {
+			case num >= 5:
 				grid[row][col] = INFECTED
-			} else {
+			default:
 				grid[row][col] = CONTAGIOUS
 			}
 		}
 	}
-	printGrid(grid)
+}
 
-	var offsets = [8][2]int{
-		{-1, -1},
-		{-1, 0},
-		{-1, 1},
-		{0, -1},
-		{0, 1},
-		{1, -1},
-		{1, 0},
-		{1, 1},
+func spreadInfection(grid *[gridX][gridY]State, row int, col int) {
+	for _, offset := range offsets {
+		oRow := row + offset[0]
+		oCol := col + offset[1]
+		isInBounds := oRow >= 0 && oRow < gridX && oCol >= 0 && oCol < gridY
+
+		if !isInBounds || grid[oRow][oCol] != HEALTHY {
+			continue
+		}
+
+		if rand.IntN(100) < infectionChance {
+			grid[oRow][oCol] = INFECTED
+		}
 	}
+}
+
+func progressInfection(grid *[gridX][gridY]State, row int, col int) {
+	if rand.IntN(100) < progressionChance {
+		grid[row][col] = CONTAGIOUS
+	}
+}
+
+func main() {
+	var grid = [gridX][gridY]State{}
+
+	initGrid(&grid)
+	printGrid(grid)
 
 	for range loopCount {
 		for row := range gridX {
 			for col := range gridY {
 				if grid[row][col] == CONTAGIOUS {
-					for _, offset := range offsets {
-						oRow := row + offset[0]
-						oCol := col + offset[1]
-						if oRow >= 0 && oRow < gridX && oCol >= 0 && oCol < gridY {
-							if grid[oRow][oCol] == HEALTHY {
-								num := rand.IntN(100)
-								if num < 30 {
-									grid[oRow][oCol] = INFECTED
-								}
-							}
-						}
-					}
+					spreadInfection(&grid, row, col)
 				} else if grid[row][col] == INFECTED {
-					num := rand.IntN(100)
-					if num < 30 {
-						grid[row][col] = CONTAGIOUS
-					}
+					progressInfection(&grid, row, col)
 				}
 			}
 		}
