@@ -95,6 +95,7 @@ func initGrid(grid *[gridX][gridY]*Agent, agents *[]*Agent) {
 }
 
 func spreadInfection(grid *[gridX][gridY]*Agent, agent *Agent) {
+	agent.iterationsInfected++
 	for _, offset := range offsets {
 		oRow := agent.y + offset[0]
 		oCol := agent.x + offset[1]
@@ -111,9 +112,9 @@ func spreadInfection(grid *[gridX][gridY]*Agent, agent *Agent) {
 }
 
 func progressInfection(agent *Agent) {
+	agent.iterationsInfected++
 	if rand.IntN(100) < progressionChance {
 		agent.state = CONTAGIOUS
-		agent.iterationsInfected++
 	}
 }
 
@@ -132,6 +133,7 @@ func die(agent *Agent) {
 func main() {
 	var grid [gridX][gridY]*Agent
 	var agents []*Agent
+	var deaths = 0
 
 	initGrid(&grid, &agents)
 	printGrid(&grid)
@@ -149,6 +151,7 @@ func main() {
 				spreadInfection(&grid, agent)
 				if !cureInfection(agent) && agent.iterationsInfected >= timeToDeath {
 					die(agent)
+					deaths++
 				}
 			case DEAD: // make them respawn maybe
 			default:
@@ -162,4 +165,5 @@ func main() {
 			break
 		}
 	}
+	fmt.Println("Deaths: ", deaths)
 }
