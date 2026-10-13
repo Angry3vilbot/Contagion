@@ -94,6 +94,18 @@ func initGrid(grid *[gridX][gridY]*Agent, agents *[]*Agent) {
 	}
 }
 
+func moveAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
+	// Clamps the resulting values to not go OOB
+	newX := max(0, min(gridX-1, rand.IntN(3)-1))
+	newY := max(0, min(gridY-1, rand.IntN(3)-1))
+	if grid[newX][newY] == nil {
+		grid[agent.x][agent.y] = nil
+		agent.x = newX
+		agent.y = newY
+		grid[agent.x][agent.y] = agent
+	}
+}
+
 func spreadInfection(grid *[gridX][gridY]*Agent, agent *Agent) {
 	agent.iterationsInfected++
 	for _, offset := range offsets {
@@ -141,6 +153,10 @@ func main() {
 	for i := range loopCount {
 		eradicated := true
 		for _, agent := range agents {
+			if agent.state != DEAD {
+				moveAgent(&grid, agent)
+			}
+
 			switch agent.state {
 			case INFECTED:
 				eradicated = false
