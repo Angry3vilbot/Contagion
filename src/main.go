@@ -21,7 +21,7 @@ const (
 type Agent struct {
 	x, y               int
 	state              State
-	resistance         int
+	immunityChance     int
 	iterationsInfected int
 }
 
@@ -33,26 +33,56 @@ const progressionChance = 30
 const baseCureChance = 5
 const timeToDeath = 15 // maximum cureChance = baseCureChance*timeToDeath, deathChance is the inverse of that
 const moveChance = 50
-const maxRange = 3
-const maxResistance = 1 // 1 = 0.1%
+const maxResistance = 1 // 1 = 0.1%, maximum probability of agent being immune to infection
 
-var offsets = [8][2]int{
-	{-1, -1},
-	{-1, 0},
-	{-1, 1},
-	{0, -1},
-	{0, 1},
-	{1, -1},
-	{1, 0},
-	{1, 1},
+// make sure any range is 1 <= range <= maxRange
+const healthyMaxRange = 2 // currently unused
+const infectedMaxRange = 3
+const maxRange = 3
+
+var offsetRings [maxRange][][2]int
+
+func initOffsets() {
+	for radius := 1; radius <= maxRange; radius++ {
+		var newOffsets [][2]int
+
+		abs := func(i int) int {
+			if i < 0 {
+				return -i
+			}
+			return i
+		}
+
+		for dx := -radius; dx <= radius; dx++ {
+			for dy := -radius; dy <= radius; dy++ {
+				if max(abs(dx), abs(dy)) != radius {
+					continue
+				}
+
+				newOffsets = append(newOffsets, [2]int{dx, dy})
+			}
+		}
+		offsetRings[radius-1] = newOffsets
+	}
 }
 
-func newAgent(x, y, resistance int, state State) *Agent {
+func shuffleRings() {
+	for index, ring := range offsetRings {
+		if index == 0 {
+			continue
+		}
+		rand.Shuffle(len(ring), func(i, j int) {
+			ring[i], ring[j] = ring[j], ring[i]
+		})
+	}
+}
+
+func newAgent(x, y, immunityChance int, state State) *Agent {
 	return &Agent{
 		x:                  x,
 		y:                  y,
 		state:              state,
-		resistance:         resistance,
+		immunityChance:     immunityChance,
 		iterationsInfected: 0,
 	}
 }
@@ -101,36 +131,14 @@ func isInBounds(x, y int) bool {
 	return x >= 0 && x < gridX && y >= 0 && y < gridY
 }
 
-func getDirection(agentN int, offN int) int {
-	if agentN == offN {
+func getDirection(agentPos, offsetPos int) int {
+	if agentPos == offsetPos {
 		return 0
 	}
-	if agentN < offN {
+	if agentPos < offsetPos {
 		return 1
 	}
 	return -1
-}
-
-func getOffsets(radius int) [][2]int {
-	var offsets [][2]int
-
-	abs := func(i int) int {
-		if i < 0 {
-			return -i
-		}
-		return i
-	}
-
-	for dx := -radius; dx <= radius; dx++ {
-		for dy := -radius; dy <= radius; dy++ {
-			if max(abs(dx), abs(dy)) != radius {
-				continue
-			}
-
-			offsets = append(offsets, [2]int{int(dx), int(dy)})
-		}
-	}
-	return offsets
 }
 
 func moveAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
@@ -142,7 +150,7 @@ func moveAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
 }
 
 func seekHealthyAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
-	for _, offset := range offsets {
+	for _, offset := range offsetRings[0] {
 		offX := offset[0] + agent.x
 		offY := offset[1] + agent.y
 		if isInBounds(offX, offY) && grid[offX][offY] != nil {
@@ -152,9 +160,8 @@ func seekHealthyAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
 		}
 	}
 
-	for i := 2; i <= maxRange; i++ {
-		newOffsets := getOffsets(i)
-		for _, offset := range newOffsets {
+	for i := 1; i <= infectedMaxRange-1; i++ {
+		for _, offset := range offsetRings[i] {
 			offX := offset[0] + agent.x
 			offY := offset[1] + agent.y
 			if isInBounds(offX, offY) && grid[offX][offY] != nil && grid[offX][offY].state == HEALTHY {
@@ -181,8 +188,8 @@ func seekHealthyAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
 
 func randomlyMoveAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
 	randomNum := rand.IntN(8)
-	newX := offsets[randomNum][0] + agent.x
-	newY := offsets[randomNum][1] + agent.y
+	newX := offsetRings[0][randomNum][0] + agent.x
+	newY := offsetRings[0][randomNum][1] + agent.y
 	if isInBounds(newX, newY) && grid[newX][newY] == nil {
 		//fmt.Printf("Moved agent from (%d, %d) to (%d, %d)\n", agent.x, agent.y, newX, newY)
 		grid[agent.x][agent.y] = nil
@@ -193,7 +200,7 @@ func randomlyMoveAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
 }
 
 func spreadInfection(grid *[gridX][gridY]*Agent, agent *Agent) {
-	for _, offset := range offsets {
+	for _, offset := range offsetRings[0] {
 		oRow := agent.x + offset[0]
 		oCol := agent.y + offset[1]
 
@@ -216,7 +223,7 @@ func progressInfection(agent *Agent) {
 func cureInfection(agent *Agent) bool {
 	if rand.IntN(100) < baseCureChance*agent.iterationsInfected {
 		agent.iterationsInfected = 0
-		if rand.IntN(1000) <= agent.resistance { // <= intentional
+		if rand.IntN(1000) <= agent.immunityChance { // <= intentional
 			agent.state = CURED
 		} else {
 			agent.state = HEALTHY
@@ -235,10 +242,12 @@ func main() {
 	var agents []*Agent
 	var deaths = 0
 
+	initOffsets()
 	initGrid(&grid, &agents)
 	printGrid(&grid)
 	for i := range loopCount {
 		eradicated := true
+		shuffleRings()
 		for _, agent := range agents {
 			switch agent.state {
 			case HEALTHY:
