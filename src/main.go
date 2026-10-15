@@ -33,7 +33,7 @@ const progressionChance = 30
 const baseCureChance = 5
 const timeToDeath = 15 // maximum cureChance = baseCureChance*timeToDeath, deathChance is the inverse of that
 const moveChance = 50
-const maxResistance = 1 // 1 = 0.1%, maximum probability of agent being immune to infection
+const maxResistance = 1 // 1 = 0.1%, maximum probability of an agent becoming immune to infection
 
 // make sure any range is 1 <= range <= maxRange
 const healthyMaxRange = 2 // currently unused
@@ -143,10 +143,9 @@ func getDirection(agentPos, offsetPos int) int {
 
 func moveAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
 	randomNum := rand.IntN(100)
-	if randomNum < moveChance {
-		return
+	if randomNum >= moveChance {
+		randomlyMoveAgent(grid, agent)
 	}
-	randomlyMoveAgent(grid, agent)
 }
 
 func seekHealthyAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
