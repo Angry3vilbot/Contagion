@@ -14,54 +14,10 @@ type World struct {
 	Density [][]int
 }
 
-func NewWorld(pathToMask, pathToMap, pathToDensityMask string) (image.Image, *World, error) {
-	file, err1 := os.Open(pathToMask)
-	if err1 != nil {
-		return nil, nil, err1
-	}
-	defer func(file *os.File) {
-		err := file.Close()
-		if err != nil {
-			panic(err)
-		}
-	}(file)
-
-	img, err2 := png.Decode(file)
-	if err2 != nil {
-		return nil, nil, err2
-	}
-
-	file, err1 = os.Open(pathToMap)
-	if err1 != nil {
-		return nil, nil, err1
-	}
-	defer func(file *os.File) {
-		err := file.Close()
-		if err != nil {
-			panic(err)
-		}
-	}(file)
-
-	worldMap, err3 := png.Decode(file)
-	if err3 != nil {
-		return nil, nil, err3
-	}
-
-	file, err4 := os.Open(pathToDensityMask)
-	if err4 != nil {
-		return nil, nil, err4
-	}
-	defer func(file *os.File) {
-		err := file.Close()
-		if err != nil {
-			panic(err)
-		}
-	}(file)
-
-	densityMap, err5 := png.Decode(file)
-	if err5 != nil {
-		return nil, nil, err5
-	}
+func NewWorld(pathToMask, pathToMap, pathToDensityMask string) (image.Image, *World) {
+	img := importImage(pathToMask)
+	worldMap := importImage(pathToMap)
+	densityMap := importImage(pathToDensityMask)
 
 	bounds := img.Bounds()
 	w := bounds.Dx()
@@ -92,7 +48,26 @@ func NewWorld(pathToMask, pathToMap, pathToDensityMask string) (image.Image, *Wo
 		}
 	}
 
-	return worldMap, world, nil
+	return worldMap, world
+}
+
+func importImage(pathToImage string) image.Image {
+	file, err1 := os.Open(pathToImage)
+	if err1 != nil {
+		panic(err1)
+	}
+	defer func(file *os.File) {
+		err := file.Close()
+		if err != nil {
+			panic(err)
+		}
+	}(file)
+
+	img, err2 := png.Decode(file)
+	if err2 != nil {
+		panic(err2)
+	}
+	return img
 }
 
 func isInWorldBounds(x, y int, world *World) bool {

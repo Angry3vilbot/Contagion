@@ -44,6 +44,12 @@ var world *World
 var (
 	gridX, gridY int
 )
+var (
+	healthyCount    = 0
+	contagiousCount = 0
+	infectedCount   = 0
+	curedCount      = 0
+)
 
 func InitOffsets() {
 	for radius := 1; radius <= maxRange; radius++ {
@@ -90,7 +96,8 @@ func newAgent(x, y, immunityChance int, state State) *Agent {
 	}
 }
 
-func InitGrid(agents *[]*Agent, world *World) Grid {
+func InitGrid(game *Game) Grid {
+	world = game.world
 	gridX = world.Width
 	gridY = world.Height
 	grid := make(Grid, gridX)
@@ -118,13 +125,16 @@ func InitGrid(agents *[]*Agent, world *World) Grid {
 			switch {
 			case num <= 1:
 				grid[x][y] = newAgent(x, y, rand.IntN(maxResistance), CONTAGIOUS)
-				*agents = append(*agents, grid[x][y])
+				game.agents = append(game.agents, grid[x][y])
+				contagiousCount++
 			case num <= 2:
 				grid[x][y] = newAgent(x, y, rand.IntN(maxResistance), INFECTED)
-				*agents = append(*agents, grid[x][y])
+				game.agents = append(game.agents, grid[x][y])
+				infectedCount++
 			default:
 				grid[x][y] = newAgent(x, y, rand.IntN(maxResistance), HEALTHY)
-				*agents = append(*agents, grid[x][y])
+				game.agents = append(game.agents, grid[x][y])
+				healthyCount++
 			}
 		}
 	}
@@ -207,6 +217,8 @@ func spreadInfection(grid Grid, agent *Agent) {
 
 		if rand.IntN(100) < infectionChance {
 			grid[oRow][oCol].state = INFECTED
+			infectedCount++
+			healthyCount--
 		}
 	}
 }
@@ -214,6 +226,8 @@ func spreadInfection(grid Grid, agent *Agent) {
 func progressInfection(agent *Agent) {
 	if rand.IntN(100) < progressionChance {
 		agent.state = CONTAGIOUS
+		infectedCount--
+		contagiousCount++
 	}
 }
 
@@ -222,9 +236,12 @@ func cureInfection(agent *Agent) bool {
 		agent.iterationsInfected = 0
 		if rand.IntN(1000) <= agent.immunityChance { // <= intentional
 			agent.state = CURED
+			curedCount++
 		} else {
 			agent.state = HEALTHY
+			healthyCount++
 		}
+		contagiousCount--
 		return true
 	}
 	return false
@@ -234,10 +251,16 @@ func die(agent *Agent) {
 	agent.state = DEAD
 }
 
+func updateCounters(game *Game) {
+	game.healthy = healthyCount
+	game.infected = infectedCount
+	game.contagious = contagiousCount
+	game.cured = curedCount
+}
+
 func GameIter(game *Game) {
 	game.eradicated = true
 	shuffleRings()
-	world = game.world
 	for _, agent := range game.agents {
 		switch agent.state {
 		case HEALTHY:
@@ -253,6 +276,7 @@ func GameIter(game *Game) {
 				if agent.iterationsInfected >= timeToDeath {
 					die(agent)
 					game.deaths++
+					contagiousCount--
 				} else {
 					agent.iterationsInfected++
 					seekHealthyAgent(game.grid, agent)
@@ -265,4 +289,5 @@ func GameIter(game *Game) {
 			// Others don't matter
 		}
 	}
+	updateCounters(game)
 }

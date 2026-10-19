@@ -15,6 +15,10 @@ type Game struct {
 	worldMap   *ebiten.Image
 	grid       Grid
 	agents     []*Agent
+	healthy    int
+	infected   int
+	contagious int
+	cured      int
 	deaths     int
 	eradicated bool
 }
@@ -104,6 +108,17 @@ func (g *Game) Draw(screen *ebiten.Image) {
 
 	perf := fmt.Sprintf("TPS: %0.2f\nFPS: %0.2f", ebiten.ActualTPS(), ebiten.ActualFPS())
 	ebitenutil.DebugPrint(screen, perf)
+
+	stats := fmt.Sprintf(
+		"\n\nHealthy: %d\nInfected: %d\nContagious: %d\nCured: %d\nDeaths: %d",
+		g.healthy,
+		g.infected,
+		g.contagious,
+		g.cured,
+		g.deaths,
+	)
+
+	ebitenutil.DebugPrint(screen, stats)
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {

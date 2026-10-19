@@ -43,10 +43,7 @@ func main() {
 	ebiten.SetWindowTitle("Contagion")
 	game := &Game{}
 
-	mapImg, world, err := NewWorld("./src/img/"+maskIMG, "./src/img/"+mapIMG, "./src/img/"+densityIMG)
-	if err != nil {
-		log.Fatal(err)
-	}
+	mapImg, world := NewWorld("./src/img/"+maskIMG, "./src/img/"+mapIMG, "./src/img/"+densityIMG)
 	game.world = world
 	game.worldMap = ebiten.NewImageFromImage(mapImg)
 	camera = &Camera{
@@ -55,7 +52,7 @@ func main() {
 		zoom: 0.8,
 	}
 
-	game.grid = InitGrid(&game.agents, game.world)
+	game.grid = InitGrid(game)
 	InitOffsets()
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)
