@@ -22,19 +22,22 @@ type Agent struct {
 	iterationsInfected int
 }
 
-const gridX = 1071
-const gridY = 1440
-const infectionChance = 30
-const progressionChance = 30
-const baseCureChance = 5
-const timeToDeath = 15 // maximum cureChance = baseCureChance*timeToDeath, deathChance is the inverse of that
-const moveChance = 50
-const maxResistance = 1 // 1 = 0.1%, maximum probability of an agent becoming immune to infection
+const (
+	gridX             = 1071
+	gridY             = 1440
+	healthySpawnCount = 5000 // lower means more infected spawn at beginning
+	infectionChance   = 30
+	progressionChance = 30
+	baseCureChance    = 5
+	timeToDeath       = 15 // maximum cureChance = baseCureChance*timeToDeath, deathChance is the inverse of that
+	moveChance        = 50
+	maxResistance     = 5 // 1 = 0.1%, maximum probability of an agent becoming immune to infection
 
-// make sure any range is 1 <= range <= maxRange
-const healthyMaxRange = 2 // currently unused
-const infectedMaxRange = 3
-const maxRange = 3
+	// make sure any range is 1 <= range <= maxRange
+	healthyMaxRange  = 2 // currently unused
+	infectedMaxRange = 5
+	maxRange         = 5
+)
 
 var OffsetRings [maxRange][][2]int
 var world *World
@@ -85,32 +88,43 @@ func newAgent(x, y, immunityChance int, state State) *Agent {
 }
 
 func InitGrid(grid *[gridX][gridY]*Agent, agents *[]*Agent, world *World) {
-	for row := range gridX {
-		for col := range gridY {
-			if !world.IsLand(row, col) {
+	for x := range gridX {
+		for y := range gridY {
+			if !world.IsLand(x, y) {
 				continue
 			}
 
-			num := rand.IntN(100)
+			density := world.CheckDensity(x, y)
+			if density <= 0 {
+				continue
+			}
+
+			// Invert the density: 0 becomes 255, 255 becomes 0.
+			d := float64(255-density) / 255.0
+			probability := d*0.5 + d*d*0.5
+
+			if rand.Float64() >= probability {
+				continue
+			}
+
+			num := rand.IntN(healthySpawnCount)
 			switch {
 			case num <= 1:
-				grid[row][col] = newAgent(row, col, rand.IntN(maxResistance), CONTAGIOUS)
-				*agents = append(*agents, grid[row][col])
-			case num <= 3:
-				grid[row][col] = newAgent(row, col, rand.IntN(maxResistance), INFECTED)
-				*agents = append(*agents, grid[row][col])
-			case num <= 5:
-				grid[row][col] = newAgent(row, col, rand.IntN(maxResistance), HEALTHY)
-				*agents = append(*agents, grid[row][col])
+				grid[x][y] = newAgent(x, y, rand.IntN(maxResistance), CONTAGIOUS)
+				*agents = append(*agents, grid[x][y])
+			case num <= 2:
+				grid[x][y] = newAgent(x, y, rand.IntN(maxResistance), INFECTED)
+				*agents = append(*agents, grid[x][y])
 			default:
+				grid[x][y] = newAgent(x, y, rand.IntN(maxResistance), HEALTHY)
+				*agents = append(*agents, grid[x][y])
 			}
 		}
 	}
 }
 
 func isInBounds(x, y int) bool {
-	isInGrid := x >= 0 && x < gridX && y >= 0 && y < gridY
-	return isInGrid && world.IsLand(x, y)
+	return x >= 0 && x < gridX && y >= 0 && y < gridY && world.IsLand(x, y)
 }
 
 func getDirection(agentPos, offsetPos int) int {

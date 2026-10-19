@@ -14,7 +14,7 @@ const (
 
 func main() {
 	fmt.Println("Choose map:")
-	fmt.Println("1. Ireland")
+	fmt.Println("1. Ireland (density map not yet implemented)")
 	fmt.Println("2. UK")
 
 	var choice int
@@ -25,13 +25,16 @@ func main() {
 
 	var mapIMG string
 	var maskIMG string
+	var densityIMG string
 	switch choice {
 	case 1:
 		mapIMG = "Ireland_map.png"
 		maskIMG = "Ireland_mask.png"
+		densityIMG = "Ireland_density_mask.png"
 	case 2:
 		mapIMG = "UK_map.png"
 		maskIMG = "UK_mask.png"
+		densityIMG = "UK_density_mask.png"
 	default:
 		fmt.Println("Invalid choice, loading Ireland map")
 	}
@@ -40,7 +43,7 @@ func main() {
 	ebiten.SetWindowTitle("Contagion")
 	game := &Game{}
 
-	mapImg, world, err := NewWorld("./src/img/"+maskIMG, "./src/img/"+mapIMG)
+	mapImg, world, err := NewWorld("./src/img/"+maskIMG, "./src/img/"+mapIMG, "./src/img/"+densityIMG)
 	if err != nil {
 		log.Fatal(err)
 	}

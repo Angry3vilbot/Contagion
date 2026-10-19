@@ -34,6 +34,8 @@ var colours = [5]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, de
 
 var camera = &Camera{}
 
+var iterate = true // slowdown
+
 func (camera *Camera) GetMatrix() ebiten.GeoM {
 	matrix := ebiten.GeoM{}
 
@@ -81,9 +83,13 @@ func (g *Game) Update() error {
 		camera.zoom /= 1.02
 	}
 
-	camera.zoom = math.Max(0.02, math.Min(3.0, camera.zoom))
+	camera.zoom = math.Max(0.7, math.Min(3.0, camera.zoom))
 
-	GameIter(g)
+	//iterate = !iterate
+	if iterate {
+		GameIter(g)
+	}
+	//GameIter(g)
 	return nil
 }
 
