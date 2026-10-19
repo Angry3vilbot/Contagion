@@ -1,11 +1,13 @@
 package main
 
 import (
+	"fmt"
 	"image/color"
 	"log"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
@@ -14,13 +16,16 @@ const (
 	screenHeight int = 1080
 )
 
-var healthyCol color.RGBA = color.RGBA{G: 255, A: 255}
-var infectedCol color.RGBA = color.RGBA{R: 180, A: 255}
-var contagiousCol color.RGBA = color.RGBA{R: 255, A: 255}
-var deadCol color.RGBA = color.RGBA{A: 255}
+var healthyCol = color.RGBA{G: 255, A: 255}
+var infectedCol = color.RGBA{R: 180, A: 255}
+var contagiousCol = color.RGBA{R: 255, A: 255}
+var curedCol = color.RGBA{B: 255, A: 255}
+var deadCol = color.RGBA{A: 255}
+var colours = [5]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, deadCol}
 
 type Game struct {
 	world      *World
+	worldMap   *ebiten.Image
 	grid       [gridX][gridY]*Agent
 	agents     []*Agent
 	deaths     int
@@ -38,39 +43,23 @@ func (camera *Camera) GetMatrix() ebiten.GeoM {
 
 	// Move the camera's world center to the origin.
 	matrix.Translate(-camera.x, -camera.y)
-
 	// Apply zoom.
 	matrix.Scale(camera.zoom, camera.zoom)
-
 	// Move the origin to the center of the screen.
 	matrix.Translate(float64(screenWidth/2), float64(screenHeight/2))
 
 	return matrix
 }
 
-var worldMap *ebiten.Image
 var camera = &Camera{}
 
 func DrawAgent(agent *Agent, screen *ebiten.Image) {
-
 	screenX := (float64(agent.x)-camera.x)*camera.zoom + float64(screenWidth)/2
 	screenY := (float64(agent.y)-camera.y)*camera.zoom + float64(screenHeight)/2
 
 	radius := float32(1.0 * camera.zoom)
 
-	var agentCol color.RGBA
-	switch agent.state {
-	case DEAD:
-		agentCol = deadCol
-	case INFECTED:
-		agentCol = infectedCol
-	case CONTAGIOUS:
-		agentCol = contagiousCol
-	case HEALTHY:
-		agentCol = healthyCol
-	default:
-		// Do nothing
-	}
+	agentCol := colours[agent.state-1]
 
 	vector.FillCircle(screen, float32(screenX), float32(screenY), radius, agentCol, false)
 }
@@ -108,10 +97,13 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
 	op.GeoM = camera.GetMatrix()
 
-	screen.DrawImage(worldMap, op)
+	screen.DrawImage(g.worldMap, op)
 	for _, agent := range g.agents {
 		DrawAgent(agent, screen)
 	}
+
+	perf := fmt.Sprintf("TPS: %0.2f\nFPS: %0.2f", ebiten.ActualTPS(), ebiten.ActualFPS())
+	ebitenutil.DebugPrint(screen, perf)
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
@@ -128,10 +120,10 @@ func main() {
 		log.Fatal(err)
 	}
 	game.world = world
-	worldMap = ebiten.NewImageFromImage(mapImg)
+	game.worldMap = ebiten.NewImageFromImage(mapImg)
 	camera = &Camera{
-		x:    float64(worldMap.Bounds().Dx()) / 2,
-		y:    float64(worldMap.Bounds().Dy()) / 2,
+		x:    float64(game.worldMap.Bounds().Dx()) / 2,
+		y:    float64(game.worldMap.Bounds().Dy()) / 2,
 		zoom: 0.15,
 	}
 

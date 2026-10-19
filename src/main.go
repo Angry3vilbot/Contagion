@@ -1,10 +1,7 @@
 package main
 
 import (
-	"fmt"
 	"math/rand/v2"
-	"strconv"
-	"strings"
 )
 
 type State int
@@ -27,7 +24,6 @@ type Agent struct {
 
 const gridX = 558
 const gridY = 558
-const loopCount = 100000
 const infectionChance = 30
 const progressionChance = 30
 const baseCureChance = 5
@@ -86,25 +82,6 @@ func newAgent(x, y, immunityChance int, state State) *Agent {
 		immunityChance:     immunityChance,
 		iterationsInfected: 0,
 	}
-}
-
-func printGrid(grid *[gridX][gridY]*Agent) {
-	buffer := strings.Builder{}
-
-	for row := range grid {
-		for col := range gridY {
-			if grid[row][col] != nil {
-				value := strconv.Itoa(int(grid[row][col].state))
-				buffer.WriteString(value)
-			} else {
-				buffer.WriteByte('0')
-			}
-		}
-		buffer.WriteByte('\n')
-	}
-	buffer.WriteByte('\n')
-
-	fmt.Println(buffer.String())
 }
 
 func InitGrid(grid *[gridX][gridY]*Agent, agents *[]*Agent, world *World) {
@@ -174,17 +151,12 @@ func seekHealthyAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
 				newY := getDirection(agent.y, offY) + agent.y
 
 				if grid[newX][newY] == nil {
-					//fmt.Printf("Found healthy agent at (%d, %d)\n", offX, offY)
-					//fmt.Printf("Moved agent from (%d, %d) to (%d, %d)\n", agent.x, agent.y, newX, newY)
 					grid[agent.x][agent.y] = nil
 					agent.x = newX
 					agent.y = newY
 					grid[agent.x][agent.y] = agent
 					return
 				}
-
-				//fmt.Printf("Agent at (%d, %d) was blocked to move to healthy agent at (%d, %d)\n", agent.x, agent.y, offX, offY)
-				//printGrid(grid)
 			}
 		}
 	}
@@ -196,7 +168,6 @@ func randomlyMoveAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
 	newX := OffsetRings[0][randomNum][0] + agent.x
 	newY := OffsetRings[0][randomNum][1] + agent.y
 	if isInBounds(newX, newY) && grid[newX][newY] == nil {
-		//fmt.Printf("Moved agent from (%d, %d) to (%d, %d)\n", agent.x, agent.y, newX, newY)
 		grid[agent.x][agent.y] = nil
 		agent.x = newX
 		agent.y = newY
@@ -267,63 +238,10 @@ func GameIter(game *Game) {
 				}
 			}
 		case DEAD: // make them respawn maybe
-			//grid[agent.x][agent.y] = nil // remove them from the grid for now
 		case CURED: // nothing for now, potentially lose immunity after some time
+			moveAgent(&game.grid, agent)
 		default:
 			// Others don't matter
 		}
 	}
-}
-
-func oldmain() {
-	var grid [gridX][gridY]*Agent
-	var agents []*Agent
-	var deaths = 0
-
-	//initOffsets()
-	printGrid(&grid)
-	for i := range loopCount {
-		eradicated := true
-		shuffleRings()
-		for _, agent := range agents {
-			switch agent.state {
-			case HEALTHY:
-				moveAgent(&grid, agent)
-			case INFECTED:
-				eradicated = false
-				moveAgent(&grid, agent)
-				progressInfection(agent)
-			case CONTAGIOUS:
-				eradicated = false
-				spreadInfection(&grid, agent)
-				if !cureInfection(agent) {
-					if agent.iterationsInfected >= timeToDeath {
-						die(agent)
-						deaths++
-					} else {
-						agent.iterationsInfected++
-						seekHealthyAgent(&grid, agent)
-					}
-				}
-			case DEAD: // make them respawn maybe
-				//grid[agent.x][agent.y] = nil // remove them from the grid for now
-			case CURED: // nothing for now, potentially lose immunity after some time
-			default:
-				// Others don't matter
-			}
-		}
-		//if i%1000 == 0 {
-		//	fmt.Println(i)
-		//	printGrid(&grid)
-		//}
-		//fmt.Println(i)
-		//printGrid(&grid)
-		if eradicated {
-			fmt.Println("Infection eradicated, every infected person was cured or died")
-			fmt.Println(i)
-			break
-		}
-	}
-	fmt.Println("Deaths: ", deaths)
-	printGrid(&grid)
 }
