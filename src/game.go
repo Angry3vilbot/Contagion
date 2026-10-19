@@ -3,25 +3,12 @@ package main
 import (
 	"fmt"
 	"image/color"
-	"log"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
-
-const (
-	screenWidth  int = 1920
-	screenHeight int = 1080
-)
-
-var healthyCol = color.RGBA{G: 255, A: 255}
-var infectedCol = color.RGBA{R: 180, A: 255}
-var contagiousCol = color.RGBA{R: 255, A: 255}
-var curedCol = color.RGBA{B: 255, A: 255}
-var deadCol = color.RGBA{A: 255}
-var colours = [5]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, deadCol}
 
 type Game struct {
 	world      *World
@@ -38,6 +25,15 @@ type Camera struct {
 	zoom float64
 }
 
+var healthyCol = color.RGBA{G: 255, A: 255}
+var infectedCol = color.RGBA{R: 180, A: 255}
+var contagiousCol = color.RGBA{R: 255, A: 255}
+var curedCol = color.RGBA{B: 255, A: 255}
+var deadCol = color.RGBA{A: 255}
+var colours = [5]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, deadCol}
+
+var camera = &Camera{}
+
 func (camera *Camera) GetMatrix() ebiten.GeoM {
 	matrix := ebiten.GeoM{}
 
@@ -50,8 +46,6 @@ func (camera *Camera) GetMatrix() ebiten.GeoM {
 
 	return matrix
 }
-
-var camera = &Camera{}
 
 func DrawAgent(agent *Agent, screen *ebiten.Image) {
 	screenX := (float64(agent.x)-camera.x)*camera.zoom + float64(screenWidth)/2
@@ -108,28 +102,4 @@ func (g *Game) Draw(screen *ebiten.Image) {
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
 	return outsideWidth, outsideHeight
-}
-
-func main() {
-	ebiten.SetWindowSize(screenWidth, screenHeight)
-	ebiten.SetWindowTitle("Contagion")
-	game := &Game{}
-
-	mapImg, world, err := NewWorld("./src/maskUk.png", "./src/mapUk.png")
-	if err != nil {
-		log.Fatal(err)
-	}
-	game.world = world
-	game.worldMap = ebiten.NewImageFromImage(mapImg)
-	camera = &Camera{
-		x:    float64(game.worldMap.Bounds().Dx()) / 2,
-		y:    float64(game.worldMap.Bounds().Dy()) / 2,
-		zoom: 0.15,
-	}
-
-	InitGrid(&game.grid, &game.agents, game.world)
-	InitOffsets()
-	if err := ebiten.RunGame(game); err != nil {
-		log.Fatal(err)
-	}
 }
