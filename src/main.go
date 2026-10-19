@@ -55,7 +55,7 @@ func main() {
 		zoom: 0.8,
 	}
 
-	InitGrid(&game.grid, &game.agents, game.world)
+	game.grid = InitGrid(&game.agents, game.world)
 	InitOffsets()
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)

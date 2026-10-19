@@ -22,9 +22,9 @@ type Agent struct {
 	iterationsInfected int
 }
 
+type Grid [][]*Agent
+
 const (
-	gridX             = 1071
-	gridY             = 1440
 	healthySpawnCount = 5000 // lower means more infected spawn at beginning
 	infectionChance   = 30
 	progressionChance = 30
@@ -41,6 +41,9 @@ const (
 
 var OffsetRings [maxRange][][2]int
 var world *World
+var (
+	gridX, gridY int
+)
 
 func InitOffsets() {
 	for radius := 1; radius <= maxRange; radius++ {
@@ -87,8 +90,12 @@ func newAgent(x, y, immunityChance int, state State) *Agent {
 	}
 }
 
-func InitGrid(grid *[gridX][gridY]*Agent, agents *[]*Agent, world *World) {
+func InitGrid(agents *[]*Agent, world *World) Grid {
+	gridX = world.Width
+	gridY = world.Height
+	grid := make(Grid, gridX)
 	for x := range gridX {
+		grid[x] = make([]*Agent, gridY)
 		for y := range gridY {
 			if !world.IsLand(x, y) {
 				continue
@@ -121,6 +128,7 @@ func InitGrid(grid *[gridX][gridY]*Agent, agents *[]*Agent, world *World) {
 			}
 		}
 	}
+	return grid
 }
 
 func isInBounds(x, y int) bool {
@@ -137,14 +145,14 @@ func getDirection(agentPos, offsetPos int) int {
 	return -1
 }
 
-func moveAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
+func moveAgent(grid Grid, agent *Agent) {
 	randomNum := rand.IntN(100)
 	if randomNum >= moveChance {
 		randomlyMoveAgent(grid, agent)
 	}
 }
 
-func seekHealthyAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
+func seekHealthyAgent(grid Grid, agent *Agent) {
 	for _, offset := range OffsetRings[0] {
 		offX := offset[0] + agent.x
 		offY := offset[1] + agent.y
@@ -176,7 +184,7 @@ func seekHealthyAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
 	randomlyMoveAgent(grid, agent)
 }
 
-func randomlyMoveAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
+func randomlyMoveAgent(grid Grid, agent *Agent) {
 	randomNum := rand.IntN(8)
 	newX := OffsetRings[0][randomNum][0] + agent.x
 	newY := OffsetRings[0][randomNum][1] + agent.y
@@ -188,7 +196,7 @@ func randomlyMoveAgent(grid *[gridX][gridY]*Agent, agent *Agent) {
 	}
 }
 
-func spreadInfection(grid *[gridX][gridY]*Agent, agent *Agent) {
+func spreadInfection(grid Grid, agent *Agent) {
 	for _, offset := range OffsetRings[0] {
 		oRow := agent.x + offset[0]
 		oCol := agent.y + offset[1]
@@ -233,26 +241,26 @@ func GameIter(game *Game) {
 	for _, agent := range game.agents {
 		switch agent.state {
 		case HEALTHY:
-			moveAgent(&game.grid, agent)
+			moveAgent(game.grid, agent)
 		case INFECTED:
 			game.eradicated = false
-			moveAgent(&game.grid, agent)
+			moveAgent(game.grid, agent)
 			progressInfection(agent)
 		case CONTAGIOUS:
 			game.eradicated = false
-			spreadInfection(&game.grid, agent)
+			spreadInfection(game.grid, agent)
 			if !cureInfection(agent) {
 				if agent.iterationsInfected >= timeToDeath {
 					die(agent)
 					game.deaths++
 				} else {
 					agent.iterationsInfected++
-					seekHealthyAgent(&game.grid, agent)
+					seekHealthyAgent(game.grid, agent)
 				}
 			}
 		case DEAD: // make them respawn maybe
 		case CURED: // nothing for now, potentially lose immunity after some time
-			moveAgent(&game.grid, agent)
+			moveAgent(game.grid, agent)
 		default:
 			// Others don't matter
 		}

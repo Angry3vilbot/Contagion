@@ -13,7 +13,7 @@ import (
 type Game struct {
 	world      *World
 	worldMap   *ebiten.Image
-	grid       [gridX][gridY]*Agent
+	grid       Grid
 	agents     []*Agent
 	deaths     int
 	eradicated bool
