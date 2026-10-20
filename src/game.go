@@ -20,6 +20,7 @@ type Game struct {
 	contagious int
 	cured      int
 	deaths     int
+	iterations int
 	eradicated bool
 }
 
@@ -38,8 +39,6 @@ var colours = [5]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, de
 
 var camera = &Camera{}
 
-var iterate = true // slowdown
-
 func (camera *Camera) GetMatrix() ebiten.GeoM {
 	matrix := ebiten.GeoM{}
 
@@ -57,14 +56,23 @@ func DrawAgent(agent *Agent, screen *ebiten.Image) {
 	screenX := (float64(agent.x)-camera.x)*camera.zoom + float64(screenWidth)/2
 	screenY := (float64(agent.y)-camera.y)*camera.zoom + float64(screenHeight)/2
 
-	radius := float32(1.0 * camera.zoom)
+	radius := 1.0 * camera.zoom
 
-	agentCol := colours[agent.state-1]
+	// Skip agents outside the visible screen.
+	if screenX+radius < 0 ||
+		screenX-radius > float64(screenWidth) ||
+		screenY+radius < 0 ||
+		screenY-radius > float64(screenHeight) {
+		return
+	}
 
-	vector.FillCircle(screen, float32(screenX), float32(screenY), radius, agentCol, false)
+	agentCol := colours[agent.state]
+
+	vector.FillCircle(screen, float32(screenX), float32(screenY), float32(radius), agentCol, false)
 }
 
 func (g *Game) Update() error {
+	screenWidth, screenHeight = ebiten.ScreenSize()
 	moveSpeed := 8.0 / camera.zoom
 
 	if ebiten.IsKeyPressed(ebiten.KeyArrowLeft) {
@@ -87,13 +95,11 @@ func (g *Game) Update() error {
 		camera.zoom /= 1.02
 	}
 
-	camera.zoom = math.Max(0.7, math.Min(3.0, camera.zoom))
+	camera.zoom = math.Max(0.7, math.Min(13.0, camera.zoom))
 
-	//iterate = !iterate
-	if iterate {
+	if !g.eradicated {
 		GameIter(g)
 	}
-	//GameIter(g)
 	return nil
 }
 
@@ -109,13 +115,20 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	perf := fmt.Sprintf("TPS: %0.2f\nFPS: %0.2f", ebiten.ActualTPS(), ebiten.ActualFPS())
 	ebitenutil.DebugPrint(screen, perf)
 
+	if g.eradicated {
+		str := fmt.Sprintf("The infection has been eradicated!")
+		ebitenutil.DebugPrintAt(screen, str, screenWidth/2-100, screenHeight/2)
+	}
+
 	stats := fmt.Sprintf(
-		"\n\nHealthy: %d\nInfected: %d\nContagious: %d\nCured: %d\nDeaths: %d",
+		"\n\nHealthy: %d\nInfected: %d\nContagious: %d\nCured: %d\nDeaths: %d\nTotal: %d\nIterations: %d",
 		g.healthy,
 		g.infected,
 		g.contagious,
 		g.cured,
 		g.deaths,
+		len(g.agents),
+		g.iterations,
 	)
 
 	ebitenutil.DebugPrint(screen, stats)

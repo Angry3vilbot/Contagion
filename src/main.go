@@ -7,9 +7,9 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-const (
-	screenWidth  int = 1920
-	screenHeight int = 1080
+var (
+	screenWidth  = 1280
+	screenHeight = 720
 )
 
 func main() {
@@ -41,6 +41,7 @@ func main() {
 
 	ebiten.SetWindowSize(screenWidth, screenHeight)
 	ebiten.SetWindowTitle("Contagion")
+	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	game := &Game{}
 
 	mapImg, world := NewWorld("./src/img/"+maskIMG, "./src/img/"+mapIMG, "./src/img/"+densityIMG)

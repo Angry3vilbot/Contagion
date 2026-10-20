@@ -7,11 +7,10 @@ import (
 type State int
 
 const (
-	EMPTY State = iota
-	HEALTHY
+	HEALTHY State = iota
 	INFECTED
 	CONTAGIOUS
-	CURED
+	IMMUNE
 	DEAD
 )
 
@@ -20,13 +19,14 @@ type Agent struct {
 	state              State
 	immunityChance     int
 	iterationsInfected int
+	//mu                 sync.Mutex
 }
 
 type Grid [][]*Agent
 
 const (
-	healthySpawnCount = 5000 // lower means more infected spawn at beginning
-	infectionChance   = 30
+	healthySpawnCount = 1000 // lower means more infected spawn at beginning
+	infectionChance   = 80
 	progressionChance = 30
 	baseCureChance    = 5
 	timeToDeath       = 15 // maximum cureChance = baseCureChance*timeToDeath, deathChance is the inverse of that
@@ -34,17 +34,16 @@ const (
 	maxResistance     = 5 // 1 = 0.1%, maximum probability of an agent becoming immune to infection
 
 	// make sure any range is 1 <= range <= maxRange
-	healthyMaxRange  = 2 // currently unused
+	healthyMaxRange  = 2
 	infectedMaxRange = 5
 	maxRange         = 5
 )
 
-var OffsetRings [maxRange][][2]int
-var world *World
 var (
+	OffsetRings  [maxRange][][2]int
+	world        *World
 	gridX, gridY int
-)
-var (
+
 	healthyCount    = 0
 	contagiousCount = 0
 	infectedCount   = 0
@@ -76,10 +75,7 @@ func InitOffsets() {
 }
 
 func shuffleRings() {
-	for index, ring := range OffsetRings {
-		if index == 0 {
-			continue
-		}
+	for _, ring := range OffsetRings {
 		rand.Shuffle(len(ring), func(i, j int) {
 			ring[i], ring[j] = ring[j], ring[i]
 		})
@@ -93,6 +89,7 @@ func newAgent(x, y, immunityChance int, state State) *Agent {
 		state:              state,
 		immunityChance:     immunityChance,
 		iterationsInfected: 0,
+		//mu:                 sync.Mutex{},
 	}
 }
 
@@ -174,24 +171,40 @@ func seekHealthyAgent(grid Grid, agent *Agent) {
 	}
 
 	for i := 1; i <= infectedMaxRange-1; i++ {
-		for _, offset := range OffsetRings[i] {
-			offX := offset[0] + agent.x
-			offY := offset[1] + agent.y
-			if isInBounds(offX, offY) && grid[offX][offY] != nil && grid[offX][offY].state == HEALTHY {
-				newX := getDirection(agent.x, offX) + agent.x
-				newY := getDirection(agent.y, offY) + agent.y
-
-				if grid[newX][newY] == nil {
-					grid[agent.x][agent.y] = nil
-					agent.x = newX
-					agent.y = newY
-					grid[agent.x][agent.y] = agent
-					return
-				}
-			}
+		if checkAndMoveAgent(grid, agent, i, 1, HEALTHY) {
+			return
 		}
 	}
 	randomlyMoveAgent(grid, agent)
+}
+
+func runAwayFromContagiousAgent(grid Grid, agent *Agent) {
+	for i := range healthyMaxRange {
+		if checkAndMoveAgent(grid, agent, i, -1, CONTAGIOUS) {
+			return
+		}
+	}
+	randomlyMoveAgent(grid, agent)
+}
+
+func checkAndMoveAgent(grid Grid, agent *Agent, i, dir int, checkState State) bool {
+	for _, offset := range OffsetRings[i] {
+		offX := offset[0] + agent.x
+		offY := offset[1] + agent.y
+		if isInBounds(offX, offY) && grid[offX][offY] != nil && grid[offX][offY].state == checkState {
+			newX := getDirection(agent.x, offX)*dir + agent.x
+			newY := getDirection(agent.y, offY)*dir + agent.y
+
+			if isInBounds(newX, newY) && grid[newX][newY] == nil {
+				grid[agent.x][agent.y] = nil
+				agent.x = newX
+				agent.y = newY
+				grid[agent.x][agent.y] = agent
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func randomlyMoveAgent(grid Grid, agent *Agent) {
@@ -235,7 +248,7 @@ func cureInfection(agent *Agent) bool {
 	if rand.IntN(100) < baseCureChance*agent.iterationsInfected {
 		agent.iterationsInfected = 0
 		if rand.IntN(1000) <= agent.immunityChance { // <= intentional
-			agent.state = CURED
+			agent.state = IMMUNE
 			curedCount++
 		} else {
 			agent.state = HEALTHY
@@ -264,7 +277,7 @@ func GameIter(game *Game) {
 	for _, agent := range game.agents {
 		switch agent.state {
 		case HEALTHY:
-			moveAgent(game.grid, agent)
+			runAwayFromContagiousAgent(game.grid, agent)
 		case INFECTED:
 			game.eradicated = false
 			moveAgent(game.grid, agent)
@@ -282,12 +295,12 @@ func GameIter(game *Game) {
 					seekHealthyAgent(game.grid, agent)
 				}
 			}
-		case DEAD: // make them respawn maybe
-		case CURED: // nothing for now, potentially lose immunity after some time
+		case IMMUNE:
 			moveAgent(game.grid, agent)
 		default:
 			// Others don't matter
 		}
 	}
 	updateCounters(game)
+	game.iterations++
 }
