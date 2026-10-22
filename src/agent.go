@@ -26,7 +26,7 @@ type Grid [][]*Agent
 
 const (
 	healthySpawnCount = 1000 // lower means more infected spawn at beginning
-	infectionChance   = 80
+	infectionChance   = 90
 	progressionChance = 30
 	baseCureChance    = 5
 	timeToDeath       = 15 // maximum cureChance = baseCureChance*timeToDeath, deathChance is the inverse of that

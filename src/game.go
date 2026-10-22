@@ -60,7 +60,7 @@ type Menu struct {
 }
 
 var healthyCol = color.RGBA{G: 255, A: 255}
-var infectedCol = color.RGBA{R: 180, A: 255}
+var infectedCol = color.RGBA{R: 255, G: 165, A: 255}
 var contagiousCol = color.RGBA{R: 255, A: 255}
 var curedCol = color.RGBA{B: 255, A: 255}
 var deadCol = color.RGBA{A: 255}
