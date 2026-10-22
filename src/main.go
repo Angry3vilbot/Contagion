@@ -1,7 +1,6 @@
 package main
 
 import (
-	"image"
 	"log"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -33,24 +32,8 @@ func main() {
 	ebiten.SetWindowTitle("Contagion")
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	game := &Game{}
-
-	irelandPrev := ImportImage("./src/img/ireland_prev.png")
-	ukPrev := ImportImage("./src/img/uk_prev.png")
-	// TODO: Move initialisation to a constructor
-	SelectionMenu.options = append(SelectionMenu.options, MapOptions{
-		preview:     ebiten.NewImageFromImage(irelandPrev),
-		bounds:      image.Rectangle{},
-		mapName:     "Ireland_map.png",
-		maskName:    "Ireland_mask.png",
-		densityName: "Ireland_density_mask.png",
-	})
-	SelectionMenu.options = append(SelectionMenu.options, MapOptions{
-		preview:     ebiten.NewImageFromImage(ukPrev),
-		bounds:      image.Rectangle{},
-		mapName:     "UK_map.png",
-		maskName:    "UK_mask.png",
-		densityName: "UK_density_mask.png",
-	})
+	SelectionMenu.options = append(SelectionMenu.options, *NewMapOption("ireland"))
+	SelectionMenu.options = append(SelectionMenu.options, *NewMapOption("uk"))
 
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)

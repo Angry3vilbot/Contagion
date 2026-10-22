@@ -35,7 +35,7 @@ type Camera struct {
 	zoom float64
 }
 
-type MapOptions struct {
+type MapOption struct {
 	preview     *ebiten.Image
 	bounds      image.Rectangle
 	mapName     string
@@ -43,8 +43,20 @@ type MapOptions struct {
 	densityName string
 }
 
+// NewMapOption Filenames must end with _map.png, _prev.png, etc.
+func NewMapOption(name string) *MapOption {
+	prev := ImportImage("./src/img/" + name + "_prev.png")
+	return &MapOption{
+		preview:     ebiten.NewImageFromImage(prev),
+		bounds:      image.Rectangle{},
+		mapName:     name + "_map.png",
+		maskName:    name + "_mask.png",
+		densityName: name + "_density_mask.png",
+	}
+}
+
 type Menu struct {
-	options []MapOptions
+	options []MapOption
 }
 
 var healthyCol = color.RGBA{G: 255, A: 255}
