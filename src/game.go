@@ -23,6 +23,8 @@ type Game struct {
 	infected   int
 	contagious int
 	cured      int
+	zombies    int
+	zcom       int
 	deaths     int
 	iterations int
 	// Simulation Status
@@ -67,8 +69,10 @@ var healthyCol = color.RGBA{G: 255, A: 255}
 var infectedCol = color.RGBA{R: 255, G: 165, A: 255}
 var contagiousCol = color.RGBA{R: 255, A: 255}
 var curedCol = color.RGBA{B: 255, A: 255}
+var zombieCol = color.RGBA{R: 243, G: 191, A: 255}
+var zcomCol = color.RGBA{B: 255, G: 255, A: 255}
 var deadCol = color.RGBA{A: 255}
-var colours = [5]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, deadCol}
+var colours = [7]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, zombieCol, zcomCol, deadCol}
 
 var camera = &Camera{}
 var SelectionMenu = &Menu{}
@@ -236,11 +240,13 @@ func DrawGame(g *Game, screen *ebiten.Image) {
 	}
 
 	stats := fmt.Sprintf(
-		"\n\nHealthy: %d\nInfected: %d\nContagious: %d\nCured: %d\nDeaths: %d\nTotal: %d\nIterations: %d",
+		"\n\nHealthy: %d\nInfected: %d\nContagious: %d\nCured: %d\nZombie: %d\nZCOM: %d\nDeaths: %d\nTotal: %d\nIterations: %d",
 		g.healthy,
 		g.infected,
 		g.contagious,
 		g.cured,
+		g.zombies,
+		g.zcom,
 		g.deaths,
 		len(g.agents),
 		g.iterations,
