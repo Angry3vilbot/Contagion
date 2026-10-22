@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -27,6 +28,9 @@ type Game struct {
 	// Simulation Status
 	started    bool
 	eradicated bool
+	// Multithreading
+	workers int
+	wg      sync.WaitGroup
 }
 
 type Camera struct {
@@ -45,7 +49,7 @@ type MapOption struct {
 
 // NewMapOption Filenames must end with _map.png, _prev.png, etc.
 func NewMapOption(name string) *MapOption {
-	prev := ImportImage("./src/img/" + name + "_prev.png")
+	prev := ImportImage("./img/" + name + "_prev.png")
 	return &MapOption{
 		preview:     ebiten.NewImageFromImage(prev),
 		bounds:      image.Rectangle{},
@@ -101,29 +105,34 @@ func DrawAgent(agent *Agent, screen *ebiten.Image) {
 	vector.FillCircle(screen, float32(screenX), float32(screenY), float32(radius), agentCol, false)
 }
 
+func StartGame(g *Game, option MapOption, threads int) {
+	mapImg, world := NewWorld(
+		"./img/"+option.maskName,
+		"./img/"+option.mapName,
+		"./img/"+option.densityName,
+	)
+	g.world = world
+	g.worldMap = ebiten.NewImageFromImage(mapImg)
+
+	camera = &Camera{
+		x:    float64(g.worldMap.Bounds().Dx()) / 2,
+		y:    float64(g.worldMap.Bounds().Dy()) / 2,
+		zoom: 0.8,
+	}
+
+	g.grid = InitGrid(g)
+	InitOffsets()
+	g.workers = threads
+	g.started = true
+}
+
 func UpdateMenu(g *Game) {
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 		mouseX, mouseY := ebiten.CursorPosition()
 		// Check for collision between the cursor and an option's bounds
 		for _, option := range SelectionMenu.options {
 			if (image.Point{X: mouseX, Y: mouseY}).In(option.bounds) {
-				mapImg, world := NewWorld(
-					"./src/img/"+option.maskName,
-					"./src/img/"+option.mapName,
-					"./src/img/"+option.densityName,
-				)
-				g.world = world
-				g.worldMap = ebiten.NewImageFromImage(mapImg)
-
-				camera = &Camera{
-					x:    float64(g.worldMap.Bounds().Dx()) / 2,
-					y:    float64(g.worldMap.Bounds().Dy()) / 2,
-					zoom: 0.8,
-				}
-
-				g.grid = InitGrid(g)
-				InitOffsets()
-				g.started = true
+				StartGame(g, option, 1)
 				return
 			}
 		}
@@ -160,7 +169,7 @@ func UpdateGame(g *Game) {
 	}
 }
 
-func DrawMenu(g *Game, screen *ebiten.Image) {
+func DrawMenu(screen *ebiten.Image) {
 	// DebugPrint's font is 6x16 pixels
 	textW := 6 * 12
 	ebitenutil.DebugPrintAt(screen, "Select a Map", screenWidth/2-textW/2,
@@ -256,7 +265,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	if g.started {
 		DrawGame(g, screen)
 	} else {
-		DrawMenu(g, screen)
+		DrawMenu(screen)
 	}
 }
 
