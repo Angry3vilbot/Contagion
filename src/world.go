@@ -15,9 +15,9 @@ type World struct {
 }
 
 func NewWorld(pathToMask, pathToMap, pathToDensityMask string) (image.Image, *World) {
-	img := importImage(pathToMask)
-	worldMap := importImage(pathToMap)
-	densityMap := importImage(pathToDensityMask)
+	img := ImportImage(pathToMask)
+	worldMap := ImportImage(pathToMap)
+	densityMap := ImportImage(pathToDensityMask)
 
 	bounds := img.Bounds()
 	w := bounds.Dx()
@@ -51,7 +51,7 @@ func NewWorld(pathToMask, pathToMap, pathToDensityMask string) (image.Image, *Wo
 	return worldMap, world
 }
 
-func importImage(pathToImage string) image.Image {
+func ImportImage(pathToImage string) image.Image {
 	file, err1 := os.Open(pathToImage)
 	if err1 != nil {
 		panic(err1)

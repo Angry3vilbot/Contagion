@@ -89,7 +89,6 @@ func newAgent(x, y, immunityChance int, state State) *Agent {
 		state:              state,
 		immunityChance:     immunityChance,
 		iterationsInfected: 0,
-		//mu:                 sync.Mutex{},
 	}
 }
 
@@ -296,7 +295,7 @@ func GameIter(game *Game) {
 				}
 			}
 		case IMMUNE:
-			moveAgent(game.grid, agent)
+			runAwayFromContagiousAgent(game.grid, agent)
 		default:
 			// Others don't matter
 		}

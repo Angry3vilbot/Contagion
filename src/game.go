@@ -2,25 +2,30 @@ package main
 
 import (
 	"fmt"
+	"image"
 	"image/color"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 type Game struct {
-	world      *World
-	worldMap   *ebiten.Image
-	grid       Grid
-	agents     []*Agent
+	world    *World
+	worldMap *ebiten.Image
+	grid     Grid
+	agents   []*Agent
+	// Agent Counters
 	healthy    int
 	infected   int
 	contagious int
 	cured      int
 	deaths     int
 	iterations int
+	// Simulation Status
+	started    bool
 	eradicated bool
 }
 
@@ -28,6 +33,18 @@ type Camera struct {
 	x    float64
 	y    float64
 	zoom float64
+}
+
+type MapOptions struct {
+	preview     *ebiten.Image
+	bounds      image.Rectangle
+	mapName     string
+	maskName    string
+	densityName string
+}
+
+type Menu struct {
+	options []MapOptions
 }
 
 var healthyCol = color.RGBA{G: 255, A: 255}
@@ -38,6 +55,7 @@ var deadCol = color.RGBA{A: 255}
 var colours = [5]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, deadCol}
 
 var camera = &Camera{}
+var SelectionMenu = &Menu{}
 
 func (camera *Camera) GetMatrix() ebiten.GeoM {
 	matrix := ebiten.GeoM{}
@@ -71,8 +89,36 @@ func DrawAgent(agent *Agent, screen *ebiten.Image) {
 	vector.FillCircle(screen, float32(screenX), float32(screenY), float32(radius), agentCol, false)
 }
 
-func (g *Game) Update() error {
-	screenWidth, screenHeight = ebiten.ScreenSize()
+func UpdateMenu(g *Game) {
+	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		mouseX, mouseY := ebiten.CursorPosition()
+		// Check for collision between the cursor and an option's bounds
+		for _, option := range SelectionMenu.options {
+			if (image.Point{X: mouseX, Y: mouseY}).In(option.bounds) {
+				mapImg, world := NewWorld(
+					"./src/img/"+option.maskName,
+					"./src/img/"+option.mapName,
+					"./src/img/"+option.densityName,
+				)
+				g.world = world
+				g.worldMap = ebiten.NewImageFromImage(mapImg)
+
+				camera = &Camera{
+					x:    float64(g.worldMap.Bounds().Dx()) / 2,
+					y:    float64(g.worldMap.Bounds().Dy()) / 2,
+					zoom: 0.8,
+				}
+
+				g.grid = InitGrid(g)
+				InitOffsets()
+				g.started = true
+				return
+			}
+		}
+	}
+}
+
+func UpdateGame(g *Game) {
 	moveSpeed := 8.0 / camera.zoom
 
 	if ebiten.IsKeyPressed(ebiten.KeyArrowLeft) {
@@ -100,10 +146,58 @@ func (g *Game) Update() error {
 	if !g.eradicated {
 		GameIter(g)
 	}
-	return nil
 }
 
-func (g *Game) Draw(screen *ebiten.Image) {
+func DrawMenu(g *Game, screen *ebiten.Image) {
+	// DebugPrint's font is 6x16 pixels
+	textW := 6 * 12
+	ebitenutil.DebugPrintAt(screen, "Select a Map", screenWidth/2-textW/2,
+		screenHeight/2-screenHeight/5)
+
+	// Dimensions of each option
+	optionWidth := screenWidth * 35 / 100
+	optionHeight := screenHeight / 2
+	// Gap between the options
+	gap := screenWidth * 5 / 100
+	// Width of the imaginary rectangle holding all the options side by side
+	totalWidth := len(SelectionMenu.options)*optionWidth +
+		(len(SelectionMenu.options)-1)*gap
+	// The starting X and Y coordinates of the first option
+	startX := (screenWidth - totalWidth) / 2
+	startY := (screenHeight - optionHeight) / 2
+
+	for i, option := range SelectionMenu.options {
+		// Move the X coordinate by option width * gap for every option after the first
+		x := startX + i*(optionWidth+gap)
+		// Store the bounds in the struct
+		SelectionMenu.options[i].bounds = image.Rect(
+			x,
+			startY,
+			x+optionWidth,
+			startY+optionHeight,
+		)
+
+		// Fit the image inside the bounds
+		imgW := float64(option.preview.Bounds().Dx())
+		imgH := float64(option.preview.Bounds().Dy())
+
+		scale := math.Min(
+			float64(option.bounds.Dx())/imgW,
+			float64(option.bounds.Dy())/imgH,
+		)
+
+		imgX := float64(option.bounds.Min.X) + (float64(option.bounds.Dx())-imgW*scale)/2
+		imgY := float64(option.bounds.Min.Y) + (float64(option.bounds.Dy())-imgH*scale)/2
+
+		op := &ebiten.DrawImageOptions{}
+		op.GeoM.Scale(scale, scale)
+		op.GeoM.Translate(imgX, imgY)
+
+		screen.DrawImage(option.preview, op)
+	}
+}
+
+func DrawGame(g *Game, screen *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
 	op.GeoM = camera.GetMatrix()
 
@@ -132,6 +226,26 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	)
 
 	ebitenutil.DebugPrint(screen, stats)
+}
+
+func (g *Game) Update() error {
+	screenWidth, screenHeight = ebiten.ScreenSize()
+
+	if g.started {
+		UpdateGame(g)
+	} else {
+		UpdateMenu(g)
+	}
+
+	return nil
+}
+
+func (g *Game) Draw(screen *ebiten.Image) {
+	if g.started {
+		DrawGame(g, screen)
+	} else {
+		DrawMenu(g, screen)
+	}
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
