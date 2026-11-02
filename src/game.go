@@ -17,6 +17,7 @@ type Game struct {
 	world    *World
 	worldMap *ebiten.Image
 	grid     Grid
+	deadGrid []*Agent
 	agents   []*Agent
 	// Agent Counters
 	healthy    int
@@ -69,7 +70,7 @@ var healthyCol = color.RGBA{G: 255, A: 255}
 var infectedCol = color.RGBA{R: 255, G: 165, A: 255}
 var contagiousCol = color.RGBA{R: 255, A: 255}
 var curedCol = color.RGBA{B: 255, A: 255}
-var zombieCol = color.RGBA{R: 243, G: 191, A: 255}
+var zombieCol = color.RGBA{R: 182, G: 6, B: 186, A: 255}
 var zcomCol = color.RGBA{B: 255, G: 255, A: 255}
 var deadCol = color.RGBA{A: 255}
 var colours = [7]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, zombieCol, zcomCol, deadCol}
@@ -77,7 +78,7 @@ var colours = [7]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, zo
 var camera = &Camera{}
 var SelectionMenu = &Menu{}
 
-func (camera *Camera) GetMatrix() ebiten.GeoM {
+func (camera *Camera) getMatrix() ebiten.GeoM {
 	matrix := ebiten.GeoM{}
 
 	// Move the camera's world center to the origin.
@@ -90,7 +91,7 @@ func (camera *Camera) GetMatrix() ebiten.GeoM {
 	return matrix
 }
 
-func DrawAgent(agent *Agent, screen *ebiten.Image) {
+func drawAgent(agent *Agent, screen *ebiten.Image) {
 	screenX := (float64(agent.x)-camera.x)*camera.zoom + float64(screenWidth)/2
 	screenY := (float64(agent.y)-camera.y)*camera.zoom + float64(screenHeight)/2
 
@@ -224,11 +225,14 @@ func DrawMenu(screen *ebiten.Image) {
 
 func DrawGame(g *Game, screen *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
-	op.GeoM = camera.GetMatrix()
+	op.GeoM = camera.getMatrix()
 
 	screen.DrawImage(g.worldMap, op)
 	for _, agent := range g.agents {
-		DrawAgent(agent, screen)
+		drawAgent(agent, screen)
+	}
+	for _, agent := range g.deadGrid {
+		drawAgent(agent, screen)
 	}
 
 	perf := fmt.Sprintf("TPS: %0.2f\nFPS: %0.2f", ebiten.ActualTPS(), ebiten.ActualFPS())

@@ -275,15 +275,15 @@ func cureInfection(agent *Agent) bool {
 	return false
 }
 
-func tryKillingZombies(grid Grid, agent *Agent) {
+func tryKillingZombies(game *Game, agent *Agent) {
 	for _, offset := range OffsetRings[0] {
 		offX := offset[0] + agent.x
 		offY := offset[1] + agent.y
-		if isInBounds(offX, offY) && grid[offX][offY] != nil &&
-			(grid[offX][offY].state == CONTAGIOUS || grid[offX][offY].state == ZOMBIE) {
+		if isInBounds(offX, offY) && game.grid[offX][offY] != nil &&
+			(game.grid[offX][offY].state == CONTAGIOUS || game.grid[offX][offY].state == ZOMBIE) {
 			if rand.IntN(100) < killChance {
-				reduceCounter(grid[offX][offY])
-				die(grid[offX][offY])
+				reduceCounter(game.grid[offX][offY])
+				die(game.grid[offX][offY], game)
 				return
 			}
 		}
@@ -304,7 +304,7 @@ func bitePeople(game *Game, agent *Agent) {
 			if game.grid[offX][offY].state != ZOMBIE && game.grid[offX][offY].state != DEAD {
 				if rand.IntN(100) < killChance {
 					reduceCounter(game.grid[offX][offY])
-					die(game.grid[offX][offY])
+					die(game.grid[offX][offY], game)
 					game.deaths++
 					return
 				}
@@ -323,8 +323,10 @@ func zombify(agent *Agent) {
 	agent.state = ZOMBIE
 }
 
-func die(agent *Agent) {
+func die(agent *Agent, game *Game) {
 	agent.state = DEAD
+	game.grid[agent.x][agent.y] = nil
+	game.deadGrid = append(game.deadGrid, agent)
 }
 
 func reduceCounter(agent *Agent) {
@@ -371,7 +373,7 @@ func GameIter(game *Game) {
 			spreadInfection(game.grid, agent)
 			bitePeople(game, agent)
 			if agent.iterationsInfected >= timeToDeath*3 {
-				die(agent)
+				die(agent, game)
 				game.deaths++
 				zombieCount--
 			}
@@ -395,7 +397,7 @@ func GameIter(game *Game) {
 		case HEALTHY:
 			runAwayFromContagiousAgent(game.grid, agent)
 		case ZCOM:
-			tryKillingZombies(game.grid, agent)
+			tryKillingZombies(game, agent)
 			moveZCOMAgent(game.grid, agent)
 		case IMMUNE:
 			runAwayFromContagiousAgent(game.grid, agent)
