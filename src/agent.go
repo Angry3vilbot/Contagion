@@ -10,8 +10,8 @@ const (
 	HEALTHY State = iota
 	INFECTED
 	CONTAGIOUS
-	ZOMBIE
 	IMMUNE
+	ZOMBIE
 	ZCOM
 	DEAD
 )
@@ -326,7 +326,6 @@ func zombify(agent *Agent) {
 func die(agent *Agent, game *Game) {
 	agent.state = DEAD
 	game.grid[agent.x][agent.y] = nil
-	game.deadGrid = append(game.deadGrid, agent)
 }
 
 func reduceCounter(agent *Agent) {
@@ -376,6 +375,9 @@ func GameIter(game *Game) {
 				die(agent, game)
 				game.deaths++
 				zombieCount--
+			} else {
+				seekHealthyAgent(game.grid, agent)
+				agent.iterationsInfected++
 			}
 		case CONTAGIOUS:
 			game.eradicated = false

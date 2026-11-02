@@ -17,7 +17,6 @@ type Game struct {
 	world    *World
 	worldMap *ebiten.Image
 	grid     Grid
-	deadGrid []*Agent
 	agents   []*Agent
 	// Agent Counters
 	healthy    int
@@ -229,9 +228,6 @@ func DrawGame(g *Game, screen *ebiten.Image) {
 
 	screen.DrawImage(g.worldMap, op)
 	for _, agent := range g.agents {
-		drawAgent(agent, screen)
-	}
-	for _, agent := range g.deadGrid {
 		drawAgent(agent, screen)
 	}
 
