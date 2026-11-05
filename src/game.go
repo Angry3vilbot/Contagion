@@ -5,7 +5,9 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"runtime"
 	"sync"
+	"sync/atomic"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -19,12 +21,8 @@ type Game struct {
 	grid     Grid
 	agents   []*Agent
 	// Agent Counters
-	healthy    int
-	infected   int
-	contagious int
-	cured      int
-	deaths     int
-	iterations int
+	healthy, infected, contagious, cured, deaths atomic.Int32
+	iterations                                   int
 	// Simulation Status
 	started    bool
 	eradicated bool
@@ -100,12 +98,12 @@ func DrawAgent(agent *Agent, screen *ebiten.Image) {
 		return
 	}
 
-	agentCol := colours[agent.state]
+	agentCol := colours[agent.state.Load()]
 
 	vector.FillCircle(screen, float32(screenX), float32(screenY), float32(radius), agentCol, false)
 }
 
-func StartGame(g *Game, option MapOption, threads int) {
+func StartGame(g *Game, option MapOption, maxGoRoutines int) {
 	mapImg, world := NewWorld(
 		"./img/"+option.maskName,
 		"./img/"+option.mapName,
@@ -122,7 +120,7 @@ func StartGame(g *Game, option MapOption, threads int) {
 
 	g.grid = InitGrid(g)
 	InitOffsets()
-	g.workers = threads
+	g.workers = maxGoRoutines
 	g.started = true
 }
 
@@ -132,7 +130,7 @@ func UpdateMenu(g *Game) {
 		// Check for collision between the cursor and an option's bounds
 		for _, option := range SelectionMenu.options {
 			if (image.Point{X: mouseX, Y: mouseY}).In(option.bounds) {
-				StartGame(g, option, 1)
+				StartGame(g, option, runtime.NumCPU()) // MODIFY THIS TO CHANGE CPU COUNT
 				return
 			}
 		}
@@ -237,11 +235,11 @@ func DrawGame(g *Game, screen *ebiten.Image) {
 
 	stats := fmt.Sprintf(
 		"\n\nHealthy: %d\nInfected: %d\nContagious: %d\nCured: %d\nDeaths: %d\nTotal: %d\nIterations: %d",
-		g.healthy,
-		g.infected,
-		g.contagious,
-		g.cured,
-		g.deaths,
+		g.healthy.Load(),
+		g.infected.Load(),
+		g.contagious.Load(),
+		g.cured.Load(),
+		g.deaths.Load(),
 		len(g.agents),
 		g.iterations,
 	)
