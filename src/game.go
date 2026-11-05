@@ -130,7 +130,8 @@ func UpdateMenu(g *Game) {
 		// Check for collision between the cursor and an option's bounds
 		for _, option := range SelectionMenu.options {
 			if (image.Point{X: mouseX, Y: mouseY}).In(option.bounds) {
-				StartGame(g, option, runtime.NumCPU()) // MODIFY THIS TO CHANGE CPU COUNT
+				// Default workers is CPU thread count - 1, leaving 1 thread for rendering
+				StartGame(g, option, runtime.NumCPU()-1)
 				return
 			}
 		}
@@ -164,6 +165,9 @@ func UpdateGame(g *Game) {
 
 	if !g.eradicated {
 		GameIter(g)
+		if g.infected.Load() == 0 && g.contagious.Load() == 0 {
+			g.eradicated = true
+		}
 	}
 }
 

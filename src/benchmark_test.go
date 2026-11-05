@@ -21,22 +21,31 @@ func newBenchGame(maxGoRoutines int) *Game {
 }
 
 func runSim(b *testing.B, maxGoRoutines int) {
+	runtime.GOMAXPROCS(runtime.NumCPU()) // always set to all CPU cores to ensure fairness
 	for b.Loop() {
 		b.StopTimer()
 		g := newBenchGame(maxGoRoutines)
 		b.StartTimer()
 
-		for i := 0; i < benchTicks && !g.eradicated; i++ {
+		for range benchTicks {
 			GameIter(g)
 		}
 	}
 	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*benchTicks)/1000, "µs/tick")
 }
 
-func BenchmarkSingleThreaded(b *testing.B) {
+func BenchmarkSingleWorker(b *testing.B) {
 	runSim(b, 1)
 }
 
-func BenchmarkMultiThreaded(b *testing.B) {
-	runSim(b, runtime.NumCPU())
+func BenchmarkNumCPUWorkers(b *testing.B) {
+	runSim(b, runtime.NumCPU()-1)
+}
+
+func BenchmarkTwoWorkers(b *testing.B) {
+	runSim(b, 2)
+}
+
+func BenchmarkThousandWorkers(b *testing.B) {
+	runSim(b, 1000)
 }

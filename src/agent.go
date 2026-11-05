@@ -2,7 +2,6 @@ package main
 
 import (
 	"math/rand/v2"
-	"sync"
 	"sync/atomic"
 )
 
@@ -24,14 +23,6 @@ type Agent struct {
 }
 
 type Grid [][]atomic.Pointer[Agent]
-
-type Counter struct {
-	count, total int
-	mu           sync.Mutex
-}
-
-// var gridMu = sync.RWMutex{}
-var eradicated = false
 
 const (
 	healthySpawnCount = 1000 // lower means more infected spawn at beginning
@@ -290,27 +281,22 @@ func die(agent *Agent) {
 	agent.state.Store(int32(DEAD))
 }
 
-func Worker(game *Game, counter *Counter) {
+func Worker(game *Game, counter *atomic.Int32, total int32) {
 	defer game.wg.Done()
 	for {
-		counter.mu.Lock()
-		if counter.count >= counter.total {
-			counter.mu.Unlock()
+		i := counter.Add(1)
+		if i >= total {
 			return
 		}
-		agent := game.agents[counter.count]
-		counter.count++
-		counter.mu.Unlock()
+		agent := game.agents[i]
 
 		switch State(agent.state.Load()) {
 		case HEALTHY:
 			runAwayFromContagiousAgent(game.grid, agent)
 		case INFECTED:
-			eradicated = false
 			moveAgent(game.grid, agent)
 			progressInfection(agent, game)
 		case CONTAGIOUS:
-			eradicated = false
 			spreadInfection(game.grid, agent, game)
 			if !cureInfection(agent, game) {
 				if agent.iterationsInfected >= timeToDeath {
@@ -331,17 +317,17 @@ func Worker(game *Game, counter *Counter) {
 }
 
 func GameIter(game *Game) {
-	eradicated = true
 	shuffleRings()
 
-	counter := &Counter{total: len(game.agents)}
+	counter := &atomic.Int32{}
+	counter.Store(-1)
+	total := int32(len(game.agents))
 	game.wg.Add(game.workers)
 
 	for range game.workers {
-		go Worker(game, counter)
+		go Worker(game, counter, total)
 	}
 
 	game.wg.Wait()
-	game.eradicated = eradicated
 	game.iterations++
 }

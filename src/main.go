@@ -16,8 +16,6 @@ func main() {
 	ebiten.SetWindowSize(screenWidth, screenHeight)
 	ebiten.SetWindowTitle("Contagion")
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
-	ebiten.SetTPS(120)
-	ebiten.SetVsyncEnabled(false)
 
 	runtime.GOMAXPROCS(runtime.NumCPU())
 	game := &Game{}
