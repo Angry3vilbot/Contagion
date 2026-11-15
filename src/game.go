@@ -5,7 +5,9 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"runtime"
 	"sync"
+	"sync/atomic"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -19,14 +21,8 @@ type Game struct {
 	grid     Grid
 	agents   []*Agent
 	// Agent Counters
-	healthy    int
-	infected   int
-	contagious int
-	cured      int
-	zombies    int
-	zcom       int
-	deaths     int
-	iterations int
+	healthy, infected, contagious, cured, deaths, zombies, zcom atomic.Int32
+	iterations                                   int
 	// Simulation Status
 	started    bool
 	eradicated bool
@@ -77,7 +73,7 @@ var colours = [7]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, zo
 var camera = &Camera{}
 var SelectionMenu = &Menu{}
 
-func (camera *Camera) getMatrix() ebiten.GeoM {
+func (camera *Camera) GetMatrix() ebiten.GeoM {
 	matrix := ebiten.GeoM{}
 
 	// Move the camera's world center to the origin.
@@ -90,9 +86,9 @@ func (camera *Camera) getMatrix() ebiten.GeoM {
 	return matrix
 }
 
-func drawAgent(agent *Agent, screen *ebiten.Image) {
-	screenX := (float64(agent.x)-camera.x)*camera.zoom + float64(screenWidth)/2
-	screenY := (float64(agent.y)-camera.y)*camera.zoom + float64(screenHeight)/2
+func DrawAgent(agent *Agent, screen *ebiten.Image) {
+	screenX := (float64(agent.x-world.Padding)-camera.x)*camera.zoom + float64(screenWidth)/2
+	screenY := (float64(agent.y-world.Padding)-camera.y)*camera.zoom + float64(screenHeight)/2
 
 	radius := 1.0 * camera.zoom
 
@@ -104,12 +100,12 @@ func drawAgent(agent *Agent, screen *ebiten.Image) {
 		return
 	}
 
-	agentCol := colours[agent.state]
+	agentCol := colours[agent.state.Load()]
 
 	vector.FillCircle(screen, float32(screenX), float32(screenY), float32(radius), agentCol, false)
 }
 
-func StartGame(g *Game, option MapOption, threads int) {
+func StartGame(g *Game, option MapOption, maxGoRoutines int, seeded bool) {
 	mapImg, world := NewWorld(
 		"./img/"+option.maskName,
 		"./img/"+option.mapName,
@@ -124,9 +120,9 @@ func StartGame(g *Game, option MapOption, threads int) {
 		zoom: 0.8,
 	}
 
-	g.grid = InitGrid(g)
+	g.grid = InitGrid(g, seeded)
 	InitOffsets()
-	g.workers = threads
+	g.workers = maxGoRoutines
 	g.started = true
 }
 
@@ -136,7 +132,8 @@ func UpdateMenu(g *Game) {
 		// Check for collision between the cursor and an option's bounds
 		for _, option := range SelectionMenu.options {
 			if (image.Point{X: mouseX, Y: mouseY}).In(option.bounds) {
-				StartGame(g, option, 1)
+				// Default workers is CPU thread count - 1, leaving 1 thread for rendering
+				StartGame(g, option, max(1, runtime.NumCPU()-1), false)
 				return
 			}
 		}
@@ -224,11 +221,11 @@ func DrawMenu(screen *ebiten.Image) {
 
 func DrawGame(g *Game, screen *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
-	op.GeoM = camera.getMatrix()
+	op.GeoM = camera.GetMatrix()
 
 	screen.DrawImage(g.worldMap, op)
 	for _, agent := range g.agents {
-		drawAgent(agent, screen)
+		DrawAgent(agent, screen)
 	}
 
 	perf := fmt.Sprintf("TPS: %0.2f\nFPS: %0.2f", ebiten.ActualTPS(), ebiten.ActualFPS())
@@ -241,13 +238,13 @@ func DrawGame(g *Game, screen *ebiten.Image) {
 
 	stats := fmt.Sprintf(
 		"\n\nHealthy: %d\nInfected: %d\nContagious: %d\nCured: %d\nZombie: %d\nZCOM: %d\nDeaths: %d\nTotal: %d\nIterations: %d",
-		g.healthy,
-		g.infected,
-		g.contagious,
-		g.cured,
-		g.zombies,
-		g.zcom,
-		g.deaths,
+		g.healthy.Load(),
+		g.infected.Load(),
+		g.contagious.Load(),
+		g.cured.Load(),
+		g.deaths.Load(),
+		g.zombies.Load(),
+		g.zcom.Load(),
 		len(g.agents),
 		g.iterations,
 	)
