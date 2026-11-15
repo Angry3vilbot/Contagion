@@ -159,7 +159,7 @@ func getDirection(agentPos, offsetPos int) int {
 }
 
 func moveAgent(grid Grid, agent *Agent) {
-	randomNum := rand.IntN(maxRange)
+	randomNum := rand.IntN(100)
 	if randomNum >= moveChance {
 		randomlyMoveAgent(grid, agent)
 	}
