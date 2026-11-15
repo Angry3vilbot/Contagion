@@ -101,6 +101,7 @@ func InitGrid(game *Game, seeded bool) Grid {
 	gridX = world.Width
 	gridY = world.Height
 	grid := make(Grid, gridX)
+	game.counts = make([]atomic.Int32, DEAD+1) // init counts array
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	if seeded {
 		rng = rand.New(rand.NewPCG(67, 69))
@@ -131,17 +132,17 @@ func InitGrid(game *Game, seeded bool) Grid {
 				a := newAgent(x, y, rng.IntN(maxResistance), ZCOM)
 				grid[x][y].Store(a)
 				game.agents = append(game.agents, a)
-				game.zcom.Add(1)
+				game.counts[ZCOM].Add(1)
 			case num <= 2:
 				a := newAgent(x, y, rng.IntN(maxResistance), INFECTED)
 				grid[x][y].Store(a)
 				game.agents = append(game.agents, a)
-				game.infected.Add(1)
+				game.counts[INFECTED].Add(1)
 			default:
 				a := newAgent(x, y, rng.IntN(maxResistance), HEALTHY)
 				grid[x][y].Store(a)
 				game.agents = append(game.agents, a)
-				game.healthy.Add(1)
+				game.counts[HEALTHY].Add(1)
 			}
 		}
 	}
@@ -265,35 +266,30 @@ func spreadInfection(grid Grid, agent *Agent, game *Game) {
 			continue
 		}
 
-		if rand.IntN(100) < infectionChance && target.state.CompareAndSwap(int32(HEALTHY), int32(INFECTED)) {
-			game.infected.Add(1)
-			game.healthy.Add(-1)
+		if rand.IntN(100) < infectionChance {
+			game.transition(target, HEALTHY, INFECTED)
 		}
 	}
 }
 
 func progressInfection(agent *Agent, game *Game) {
 	if rand.IntN(100) < progressionChance {
-		agent.state.Store(int32(CONTAGIOUS))
-		game.infected.Add(-1)
-		game.contagious.Add(1)
+		game.transition(agent, INFECTED, CONTAGIOUS)
 	}
 }
 
 func cureInfection(agent *Agent, game *Game) bool {
-	if rand.IntN(100) < baseCureChance*agent.iterationsInfected {
-		agent.iterationsInfected = 0
-		if rand.IntN(1000) <= agent.immunityChance { // <= intentional
-			agent.state.Store(int32(IMMUNE))
-			game.cured.Add(1)
-		} else {
-			agent.state.Store(int32(HEALTHY))
-			game.healthy.Add(1)
-		}
-		game.contagious.Add(-1)
-		return true
+	if rand.IntN(100) >= baseCureChance*agent.iterationsInfected {
+		return false
 	}
-	return false
+	to := HEALTHY
+	if rand.IntN(1000) <= agent.immunityChance {
+		to = IMMUNE
+	}
+	if game.transition(agent, CONTAGIOUS, to) {
+		agent.iterationsInfected = 0
+	}
+	return true
 }
 
 func tryKillingZombies(game *Game, agent *Agent) {
@@ -306,10 +302,8 @@ func tryKillingZombies(game *Game, agent *Agent) {
 		target := game.grid[offX][offY].Load()
 		if target != nil {
 			targetState := target.getState()
-			if targetState == CONTAGIOUS || targetState == ZOMBIE {
-				if rand.IntN(100) < killChance {
-					reduceCounter(target, game)
-					die(target, game)
+			if targetState == CONTAGIOUS || targetState == ZOMBIE && rand.IntN(100) < killChance {
+				if kill(game, target) {
 					return
 				}
 			}
@@ -333,49 +327,43 @@ func bitePeople(game *Game, agent *Agent) {
 		}
 		target := game.grid[offX][offY].Load()
 		if target != nil {
-			if target.getState() != ZOMBIE { // removed DEAD check as they're being removed anyway
-				if rand.IntN(100) < killChance {
-					reduceCounter(target, game)
-					die(target, game)
-					game.deaths.Add(1)
+			targetState := target.getState()
+			if targetState == ZOMBIE || targetState == DEAD {
+				continue
+			}
+			if rand.IntN(100) < killChance {
+				if kill(game, target) {
 					return
 				}
-				if rand.IntN(100) < infectionChance {
-					reduceCounter(target, game)
-					zombify(target)
-					game.zombies.Add(1)
-					return
-				}
+				continue
+			}
+			if rand.IntN(100) < infectionChance && game.transition(target, targetState, ZOMBIE) {
+				return
 			}
 		}
 	}
 }
 
-func zombify(agent *Agent) {
-	agent.state.Store(int32(ZOMBIE))
+func (g *Game) transition(a *Agent, from, to State) bool {
+	if !a.state.CompareAndSwap(int32(from), int32(to)) {
+		return false // someone else changed it first, so no counter changes
+	}
+	g.counts[from].Add(-1)
+	g.counts[to].Add(1)
+	return true
 }
-
-func die(agent *Agent, game *Game) {
-	agent.state.Store(int32(DEAD))
-	game.grid[agent.x][agent.y].Store(nil)
-}
-
-func reduceCounter(agent *Agent, game *Game) {
-	switch State(agent.state.Load()) {
-	case HEALTHY:
-		game.healthy.Add(-1)
-	case INFECTED:
-		game.infected.Add(-1)
-	case CONTAGIOUS:
-		game.contagious.Add(-1)
-	case ZOMBIE:
-		game.zombies.Add(-1)
-	case IMMUNE:
-		game.cured.Add(-1)
-	case ZCOM:
-		game.zcom.Add(-1)
-	default:
-		// NOOP
+func kill(game *Game, target *Agent) bool {
+	for {
+		from := target.getState()
+		if from == DEAD {
+			return false
+		}
+		if game.transition(target, from, DEAD) {
+			// only clear the cell if it still holds this agent
+			game.grid[target.x][target.y].CompareAndSwap(target, nil)
+			return true
+		}
+		// state changed between the load and the CAS, so retry with the new state
 	}
 }
 
@@ -398,9 +386,7 @@ func Worker(game *Game, counter *atomic.Int32, total int32) {
 			spreadInfection(game.grid, agent, game)
 			if !cureInfection(agent, game) {
 				if agent.iterationsInfected >= timeToDeath {
-					zombify(agent)
-					game.zombies.Add(1)
-					game.contagious.Add(-1)
+					game.transition(agent, CONTAGIOUS, ZOMBIE)
 				} else {
 					agent.iterationsInfected++
 					seekHealthyAgent(game.grid, agent)
@@ -410,9 +396,7 @@ func Worker(game *Game, counter *atomic.Int32, total int32) {
 			spreadInfection(game.grid, agent, game)
 			bitePeople(game, agent)
 			if agent.iterationsInfected >= timeToDeath*3 {
-				die(agent, game)
-				game.deaths.Add(1)
-				game.zombies.Add(-1)
+				kill(game, agent)
 			} else {
 				seekHealthyAgent(game.grid, agent)
 				agent.iterationsInfected++
@@ -442,7 +426,7 @@ func GameIter(game *Game) {
 
 	game.wg.Wait()
 	game.iterations++
-	if game.infected.Load() == 0 && game.contagious.Load() == 0 && game.zombies.Load() == 0 {
+	if game.counts[INFECTED].Load() == 0 && game.counts[CONTAGIOUS].Load() == 0 && game.counts[ZOMBIE].Load() == 0 {
 		game.eradicated = true
 	}
 }

@@ -21,8 +21,9 @@ type Game struct {
 	grid     Grid
 	agents   []*Agent
 	// Agent Counters
-	healthy, infected, contagious, cured, deaths, zombies, zcom atomic.Int32
-	iterations                                   int
+	counts []atomic.Int32
+	//healthy, infected, contagious, cured, deaths, zombies, zcom atomic.Int32
+	iterations int
 	// Simulation Status
 	started    bool
 	eradicated bool
@@ -238,13 +239,13 @@ func DrawGame(g *Game, screen *ebiten.Image) {
 
 	stats := fmt.Sprintf(
 		"\n\nHealthy: %d\nInfected: %d\nContagious: %d\nCured: %d\nZombie: %d\nZCOM: %d\nDeaths: %d\nTotal: %d\nIterations: %d",
-		g.healthy.Load(),
-		g.infected.Load(),
-		g.contagious.Load(),
-		g.cured.Load(),
-		g.deaths.Load(),
-		g.zombies.Load(),
-		g.zcom.Load(),
+		g.counts[HEALTHY].Load(),
+		g.counts[INFECTED].Load(),
+		g.counts[CONTAGIOUS].Load(),
+		g.counts[IMMUNE].Load(),
+		g.counts[DEAD].Load(),
+		g.counts[ZOMBIE].Load(),
+		g.counts[ZCOM].Load(),
 		len(g.agents),
 		g.iterations,
 	)
