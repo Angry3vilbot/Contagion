@@ -1,30 +1,29 @@
 package main
 
 import (
-	"math/rand"
 	"runtime"
 	"testing"
 )
 
 const benchTicks = 1000
 
-func newBenchGame(maxGoRoutines int) *Game {
-	rand.New(rand.NewSource(67))
+func newBenchGame(maxWorkers int) *Game {
 	g := &Game{}
 	option := MapOption{
 		mapName:     "uk_map.png",
 		maskName:    "uk_mask.png",
 		densityName: "uk_density_mask.png",
 	}
-	StartGame(g, option, maxGoRoutines)
+	StartGame(g, option, maxWorkers, true)
 	return g
 }
 
-func runSim(b *testing.B, maxGoRoutines int) {
+func runSim(b *testing.B, maxWorkers int) {
 	runtime.GOMAXPROCS(runtime.NumCPU()) // always set to all CPU cores to ensure fairness
 	for b.Loop() {
 		b.StopTimer()
-		g := newBenchGame(maxGoRoutines)
+		runtime.GC() // run GC to prevent it from impacting bench results
+		g := newBenchGame(maxWorkers)
 		b.StartTimer()
 
 		for range benchTicks {
@@ -39,7 +38,7 @@ func BenchmarkSingleWorker(b *testing.B) {
 }
 
 func BenchmarkNumCPUWorkers(b *testing.B) {
-	runSim(b, runtime.NumCPU()-1)
+	runSim(b, runtime.NumCPU())
 }
 
 func BenchmarkTwoWorkers(b *testing.B) {

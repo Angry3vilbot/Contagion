@@ -10,11 +10,13 @@ import (
 type World struct {
 	Width   int
 	Height  int
+	Padding int
 	Land    [][]bool
 	Density [][]int
 }
 
 func NewWorld(pathToMask, pathToMap, pathToDensityMask string) (image.Image, *World) {
+	const padding = maxRange
 	img := ImportImage(pathToMask)
 	worldMap := ImportImage(pathToMap)
 	densityMap := ImportImage(pathToDensityMask)
@@ -23,28 +25,35 @@ func NewWorld(pathToMask, pathToMap, pathToDensityMask string) (image.Image, *Wo
 	w := bounds.Dx()
 	h := bounds.Dy()
 
+	pw := w + 2*padding
+	ph := h + 2*padding
+
 	world := &World{
-		Width:   w,
-		Height:  h,
-		Land:    make([][]bool, h),
-		Density: make([][]int, h),
+		Width:   pw,
+		Height:  ph,
+		Padding: padding,
+		Land:    make([][]bool, ph),
+		Density: make([][]int, ph),
+	}
+
+	for y := range ph {
+		world.Land[y] = make([]bool, pw)
+		world.Density[y] = make([]int, pw)
 	}
 
 	for y := range h {
-		world.Land[y] = make([]bool, w)
-		world.Density[y] = make([]int, w)
 		for x := range w {
 			colour := color.GrayModel.Convert(
 				img.At(bounds.Min.X+x, bounds.Min.Y+y),
 			).(color.Gray)
 			// Black is land, white is water
-			world.Land[y][x] = colour.Y < 128
+			world.Land[y+padding][x+padding] = colour.Y < 128
 
 			density := color.GrayModel.Convert(
 				densityMap.At(bounds.Min.X+x, bounds.Min.Y+y),
 			).(color.Gray)
 
-			world.Density[y][x] = int(density.Y)
+			world.Density[y+padding][x+padding] = int(density.Y)
 		}
 	}
 
@@ -68,22 +77,4 @@ func ImportImage(pathToImage string) image.Image {
 		panic(err2)
 	}
 	return img
-}
-
-func isInWorldBounds(x, y int, world *World) bool {
-	return x >= 0 && x < world.Width && y >= 0 && y < world.Height
-}
-
-func (world *World) IsLand(x, y int) bool {
-	if !isInWorldBounds(x, y, world) {
-		return false
-	}
-	return world.Land[y][x]
-}
-
-func (world *World) CheckDensity(x, y int) int {
-	if !isInWorldBounds(x, y, world) {
-		return 0
-	}
-	return world.Density[y][x]
 }

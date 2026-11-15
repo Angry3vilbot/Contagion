@@ -85,8 +85,8 @@ func (camera *Camera) GetMatrix() ebiten.GeoM {
 }
 
 func DrawAgent(agent *Agent, screen *ebiten.Image) {
-	screenX := (float64(agent.x)-camera.x)*camera.zoom + float64(screenWidth)/2
-	screenY := (float64(agent.y)-camera.y)*camera.zoom + float64(screenHeight)/2
+	screenX := (float64(agent.x-world.Padding)-camera.x)*camera.zoom + float64(screenWidth)/2
+	screenY := (float64(agent.y-world.Padding)-camera.y)*camera.zoom + float64(screenHeight)/2
 
 	radius := 1.0 * camera.zoom
 
@@ -103,7 +103,7 @@ func DrawAgent(agent *Agent, screen *ebiten.Image) {
 	vector.FillCircle(screen, float32(screenX), float32(screenY), float32(radius), agentCol, false)
 }
 
-func StartGame(g *Game, option MapOption, maxGoRoutines int) {
+func StartGame(g *Game, option MapOption, maxGoRoutines int, seeded bool) {
 	mapImg, world := NewWorld(
 		"./img/"+option.maskName,
 		"./img/"+option.mapName,
@@ -118,7 +118,7 @@ func StartGame(g *Game, option MapOption, maxGoRoutines int) {
 		zoom: 0.8,
 	}
 
-	g.grid = InitGrid(g)
+	g.grid = InitGrid(g, seeded)
 	InitOffsets()
 	g.workers = maxGoRoutines
 	g.started = true
@@ -131,7 +131,7 @@ func UpdateMenu(g *Game) {
 		for _, option := range SelectionMenu.options {
 			if (image.Point{X: mouseX, Y: mouseY}).In(option.bounds) {
 				// Default workers is CPU thread count - 1, leaving 1 thread for rendering
-				StartGame(g, option, runtime.NumCPU()-1)
+				StartGame(g, option, max(1, runtime.NumCPU()-1), false)
 				return
 			}
 		}
@@ -165,9 +165,6 @@ func UpdateGame(g *Game) {
 
 	if !g.eradicated {
 		GameIter(g)
-		if g.infected.Load() == 0 && g.contagious.Load() == 0 {
-			g.eradicated = true
-		}
 	}
 }
 
