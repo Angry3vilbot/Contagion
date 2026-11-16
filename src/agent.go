@@ -303,9 +303,8 @@ func tryKillingZombies(game *Game, agent *Agent) {
 		if target != nil {
 			targetState := target.getState()
 			if targetState == CONTAGIOUS || targetState == ZOMBIE && rand.IntN(100) < killChance {
-				if kill(game, target) {
-					return
-				}
+				kill(game, target)
+				return
 			}
 		}
 	}
@@ -332,10 +331,8 @@ func bitePeople(game *Game, agent *Agent) {
 				continue
 			}
 			if rand.IntN(100) < killChance {
-				if kill(game, target) {
-					return
-				}
-				continue
+				kill(game, target)
+				return
 			}
 			if rand.IntN(100) < infectionChance && game.transition(target, targetState, ZOMBIE) {
 				return
