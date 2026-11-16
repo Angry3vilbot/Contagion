@@ -243,9 +243,9 @@ func DrawGame(g *Game, screen *ebiten.Image) {
 		g.counts[INFECTED].Load(),
 		g.counts[CONTAGIOUS].Load(),
 		g.counts[IMMUNE].Load(),
-		g.counts[DEAD].Load(),
 		g.counts[ZOMBIE].Load(),
 		g.counts[ZCOM].Load(),
+		g.counts[DEAD].Load(),
 		len(g.agents),
 		g.iterations,
 	)

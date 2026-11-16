@@ -302,7 +302,7 @@ func tryKillingZombies(game *Game, agent *Agent) {
 		target := game.grid[offX][offY].Load()
 		if target != nil {
 			targetState := target.getState()
-			if targetState == CONTAGIOUS || targetState == ZOMBIE && rand.IntN(100) < killChance {
+			if (targetState == CONTAGIOUS || targetState == ZOMBIE) && rand.IntN(100) < killChance {
 				kill(game, target)
 				return
 			}
