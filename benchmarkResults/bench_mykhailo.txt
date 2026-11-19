@@ -1,0 +1,12 @@
+goos: windows
+goarch: amd64
+pkg: contagion/src
+cpu: 11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz
+BenchmarkSingleWorker
+BenchmarkSingleWorker-12       	       1	10637349500 ns/op	     10637 µs/tick
+BenchmarkNumCPUWorkers
+BenchmarkNumCPUWorkers-12      	       1	2585300200 ns/op	      2585 µs/tick
+BenchmarkTwoWorkers
+BenchmarkTwoWorkers-12         	       1	6603637800 ns/op	      6604 µs/tick
+BenchmarkThousandWorkers
+BenchmarkThousandWorkers-12    	       1	2729717800 ns/op	      2730 µs/tick

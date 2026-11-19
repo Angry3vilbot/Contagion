@@ -1,0 +1,26 @@
+goos: linux
+goarch: amd64
+pkg: contagion/src
+cpu: Intel(R) Core(TM) i5-14600KF
+BenchmarkSingleWorker-20               1        7026131208 ns/op              7026 µs/tick
+BenchmarkSingleWorker-20               1        6827830182 ns/op              6828 µs/tick
+BenchmarkSingleWorker-20               1        6854897513 ns/op              6855 µs/tick
+BenchmarkSingleWorker-20               1        6950737777 ns/op              6951 µs/tick
+BenchmarkSingleWorker-20               1        6949473196 ns/op              6949 µs/tick
+BenchmarkNumCPUWorkers-20              1        1454057684 ns/op              1454 µs/tick
+BenchmarkNumCPUWorkers-20              1        1427395223 ns/op              1427 µs/tick
+BenchmarkNumCPUWorkers-20              1        1445962473 ns/op              1446 µs/tick
+BenchmarkNumCPUWorkers-20              1        1452862164 ns/op              1453 µs/tick
+BenchmarkNumCPUWorkers-20              1        1447049955 ns/op              1447 µs/tick
+BenchmarkTwoWorkers-20                 1        5120256994 ns/op              5120 µs/tick
+BenchmarkTwoWorkers-20                 1        5056985380 ns/op              5057 µs/tick
+BenchmarkTwoWorkers-20                 1        5055906466 ns/op              5056 µs/tick
+BenchmarkTwoWorkers-20                 1        5076627481 ns/op              5077 µs/tick
+BenchmarkTwoWorkers-20                 1        5115912300 ns/op              5116 µs/tick
+BenchmarkThousandWorkers-20            1        1444041367 ns/op              1444 µs/tick
+BenchmarkThousandWorkers-20            1        1442486673 ns/op              1442 µs/tick
+BenchmarkThousandWorkers-20            1        1440973437 ns/op              1441 µs/tick
+BenchmarkThousandWorkers-20            1        1447156856 ns/op              1447 µs/tick
+BenchmarkThousandWorkers-20            1        1440365895 ns/op              1440 µs/tick
+PASS
+ok      contagion/src   76.116s

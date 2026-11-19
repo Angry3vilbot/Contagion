@@ -1,0 +1,26 @@
+goos: windows
+goarch: amd64
+pkg: contagion/src
+cpu: Intel(R) Core(TM) i7-10610U CPU @ 1.80GHz
+BenchmarkSingleWorker-8                1        10440983300 ns/op            10441 µs/tick
+BenchmarkSingleWorker-8                1        9934545300 ns/op              9935 µs/tick
+BenchmarkSingleWorker-8                1        9934390300 ns/op              9934 µs/tick
+BenchmarkSingleWorker-8                1        9686014000 ns/op              9686 µs/tick
+BenchmarkSingleWorker-8                1        9758356700 ns/op              9758 µs/tick
+BenchmarkNumCPUWorkers-8               1        2664591200 ns/op              2665 µs/tick
+BenchmarkNumCPUWorkers-8               1        2670565000 ns/op              2671 µs/tick
+BenchmarkNumCPUWorkers-8               1        2674362700 ns/op              2674 µs/tick
+BenchmarkNumCPUWorkers-8               1        2676857000 ns/op              2677 µs/tick
+BenchmarkNumCPUWorkers-8               1        2681797000 ns/op              2682 µs/tick
+BenchmarkTwoWorkers-8                  1        6537967800 ns/op              6538 µs/tick
+BenchmarkTwoWorkers-8                  1        6484493700 ns/op              6484 µs/tick
+BenchmarkTwoWorkers-8                  1        6543523700 ns/op              6544 µs/tick
+BenchmarkTwoWorkers-8                  1        6642538200 ns/op              6643 µs/tick
+BenchmarkTwoWorkers-8                  1        6777228400 ns/op              6777 µs/tick
+BenchmarkThousandWorkers-8             1        2977776800 ns/op              2978 µs/tick
+BenchmarkThousandWorkers-8             1        2934552200 ns/op              2935 µs/tick
+BenchmarkThousandWorkers-8             1        2906416300 ns/op              2906 µs/tick
+BenchmarkThousandWorkers-8             1        2818571100 ns/op              2819 µs/tick
+BenchmarkThousandWorkers-8             1        2818177100 ns/op              2818 µs/tick
+PASS
+ok      contagion/src   117.515s
