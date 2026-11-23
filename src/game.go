@@ -21,11 +21,13 @@ type Game struct {
 	grid     Grid
 	agents   []*Agent
 	// Agent Counters
-	healthy, infected, contagious, cured, deaths atomic.Int32
-	iterations                                   int
+	counts []atomic.Int32
+	//healthy, infected, contagious, cured, deaths, zombies, zcom atomic.Int32
+	iterations int
 	// Simulation Status
 	started    bool
 	eradicated bool
+	isNecroa   bool
 	// Multithreading
 	workers int
 	wg      sync.WaitGroup
@@ -65,11 +67,16 @@ var healthyCol = color.RGBA{G: 255, A: 255}
 var infectedCol = color.RGBA{R: 255, G: 165, A: 255}
 var contagiousCol = color.RGBA{R: 255, A: 255}
 var curedCol = color.RGBA{B: 255, A: 255}
+var zombieCol = color.RGBA{R: 182, G: 6, B: 186, A: 255}
+var zcomCol = color.RGBA{B: 255, G: 255, A: 255}
 var deadCol = color.RGBA{A: 255}
-var colours = [5]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, deadCol}
+var colours = [7]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, zombieCol, zcomCol, deadCol}
 
 var camera = &Camera{}
 var SelectionMenu = &Menu{}
+var NecroaToggle_ON = ebiten.NewImageFromImage(ImportImage("./img/Necroa_Virus_128_ON.png"))
+var NecroaToggle_OFF = ebiten.NewImageFromImage(ImportImage("./img/Necroa_Virus_128.png"))
+var NecroaToggle = false
 
 func (camera *Camera) GetMatrix() ebiten.GeoM {
 	matrix := ebiten.GeoM{}
@@ -134,6 +141,17 @@ func UpdateMenu(g *Game) {
 				StartGame(g, option, max(1, runtime.NumCPU()-1), false)
 				return
 			}
+		}
+		// Check for collision between the cursor and the necroa virus mode toggle
+		x0 := screenWidth/2 - 64
+		y0 := screenHeight - screenHeight/8
+		x1 := screenWidth/2 + 64
+		y1 := screenHeight - screenHeight/8 + 72
+		if (image.Point{X: mouseX, Y: mouseY}).In(image.Rect(x0, y0, x1, y1)) {
+			// Toggle the necroa virus mode
+			g.isNecroa = !g.isNecroa
+			// Toggle the state of the image
+			NecroaToggle = !NecroaToggle
 		}
 	}
 }
@@ -215,6 +233,16 @@ func DrawMenu(screen *ebiten.Image) {
 
 		screen.DrawImage(option.preview, op)
 	}
+	// Draw the Necroa Virus Mode toggle
+	op := &ebiten.DrawImageOptions{}
+	posX := float64(screenWidth)/2 - 64
+	posY := float64(screenHeight) - float64(screenHeight)/8
+	op.GeoM.Translate(posX, posY)
+	if NecroaToggle {
+		screen.DrawImage(NecroaToggle_ON, op)
+	} else {
+		screen.DrawImage(NecroaToggle_OFF, op)
+	}
 }
 
 func DrawGame(g *Game, screen *ebiten.Image) {
@@ -234,17 +262,32 @@ func DrawGame(g *Game, screen *ebiten.Image) {
 		ebitenutil.DebugPrintAt(screen, str, screenWidth/2-100, screenHeight/2)
 	}
 
+	if g.isNecroa {
+		stats := fmt.Sprintf(
+			"\n\nHealthy: %d\nInfected: %d\nContagious: %d\nCured: %d\nZombie: %d\nZCOM: %d\nDeaths: %d\nTotal: %d\nIterations: %d",
+			g.counts[HEALTHY].Load(),
+			g.counts[INFECTED].Load(),
+			g.counts[CONTAGIOUS].Load(),
+			g.counts[IMMUNE].Load(),
+			g.counts[ZOMBIE].Load(),
+			g.counts[ZCOM].Load(),
+			g.counts[DEAD].Load(),
+			len(g.agents),
+			g.iterations,
+		)
+		ebitenutil.DebugPrint(screen, stats)
+		return
+	}
 	stats := fmt.Sprintf(
 		"\n\nHealthy: %d\nInfected: %d\nContagious: %d\nCured: %d\nDeaths: %d\nTotal: %d\nIterations: %d",
-		g.healthy.Load(),
-		g.infected.Load(),
-		g.contagious.Load(),
-		g.cured.Load(),
-		g.deaths.Load(),
+		g.counts[HEALTHY].Load(),
+		g.counts[INFECTED].Load(),
+		g.counts[CONTAGIOUS].Load(),
+		g.counts[IMMUNE].Load(),
+		g.counts[DEAD].Load(),
 		len(g.agents),
 		g.iterations,
 	)
-
 	ebitenutil.DebugPrint(screen, stats)
 }
 
