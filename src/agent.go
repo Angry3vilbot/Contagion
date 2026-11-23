@@ -129,10 +129,17 @@ func InitGrid(game *Game, seeded bool) Grid {
 			num := rng.IntN(healthySpawnCount)
 			switch {
 			case num <= 1:
-				a := newAgent(x, y, rng.IntN(maxResistance), ZCOM)
-				grid[x][y].Store(a)
-				game.agents = append(game.agents, a)
-				game.counts[ZCOM].Add(1)
+				if game.isNecroa {
+					a := newAgent(x, y, rng.IntN(maxResistance), ZCOM)
+					grid[x][y].Store(a)
+					game.agents = append(game.agents, a)
+					game.counts[ZCOM].Add(1)
+				} else {
+					a := newAgent(x, y, rng.IntN(maxResistance), CONTAGIOUS)
+					grid[x][y].Store(a)
+					game.agents = append(game.agents, a)
+					game.counts[CONTAGIOUS].Add(1)
+				}
 			case num <= 2:
 				a := newAgent(x, y, rng.IntN(maxResistance), INFECTED)
 				grid[x][y].Store(a)
@@ -349,6 +356,7 @@ func (g *Game) transition(a *Agent, from, to State) bool {
 	g.counts[to].Add(1)
 	return true
 }
+
 func kill(game *Game, target *Agent) bool {
 	for {
 		from := target.getState()
@@ -364,7 +372,7 @@ func kill(game *Game, target *Agent) bool {
 	}
 }
 
-func Worker(game *Game, counter *atomic.Int32, total int32) {
+func worker(game *Game, counter *atomic.Int32, total int32) {
 	defer game.wg.Done()
 	for {
 		i := counter.Add(1)
@@ -383,7 +391,11 @@ func Worker(game *Game, counter *atomic.Int32, total int32) {
 			spreadInfection(game.grid, agent, game)
 			if !cureInfection(agent, game) {
 				if agent.iterationsInfected >= timeToDeath {
-					game.transition(agent, CONTAGIOUS, ZOMBIE)
+					if game.isNecroa {
+						game.transition(agent, CONTAGIOUS, ZOMBIE)
+					} else {
+						game.transition(agent, CONTAGIOUS, DEAD)
+					}
 				} else {
 					agent.iterationsInfected++
 					seekHealthyAgent(game.grid, agent)
@@ -418,7 +430,7 @@ func GameIter(game *Game) {
 	game.wg.Add(game.workers)
 
 	for range game.workers {
-		go Worker(game, counter, total)
+		go worker(game, counter, total)
 	}
 
 	game.wg.Wait()
