@@ -21,8 +21,7 @@ type Game struct {
 	grid     Grid
 	agents   []*Agent
 	// Agent Counters
-	counts []atomic.Int32
-	//healthy, infected, contagious, cured, deaths, zombies, zcom atomic.Int32
+	counts     []atomic.Int32
 	iterations int
 	// Simulation Status
 	started    bool
@@ -74,8 +73,8 @@ var colours = [7]color.RGBA{healthyCol, infectedCol, contagiousCol, curedCol, zo
 
 var camera = &Camera{}
 var SelectionMenu = &Menu{}
-var NecroaToggle_ON = ebiten.NewImageFromImage(ImportImage("./img/Necroa_Virus_128_ON.png"))
-var NecroaToggle_OFF = ebiten.NewImageFromImage(ImportImage("./img/Necroa_Virus_128.png"))
+var NecroaToggleOn = ebiten.NewImageFromImage(ImportImage("./img/Necroa_Virus_128_ON.png"))
+var NecroaToggleOff = ebiten.NewImageFromImage(ImportImage("./img/Necroa_Virus_128.png"))
 var NecroaToggle = false
 
 func (camera *Camera) GetMatrix() ebiten.GeoM {
@@ -187,7 +186,7 @@ func UpdateGame(g *Game) {
 		camera.zoom /= 1.02
 	}
 
-	camera.zoom = math.Max(0.7, math.Min(13.0, camera.zoom))
+	camera.Clamp(g)
 
 	if !g.eradicated {
 		GameIter(g)
@@ -247,9 +246,9 @@ func DrawMenu(screen *ebiten.Image) {
 	posY := float64(screenHeight) - float64(screenHeight)/8
 	op.GeoM.Translate(posX, posY)
 	if NecroaToggle {
-		screen.DrawImage(NecroaToggle_ON, op)
+		screen.DrawImage(NecroaToggleOn, op)
 	} else {
-		screen.DrawImage(NecroaToggle_OFF, op)
+		screen.DrawImage(NecroaToggleOff, op)
 	}
 }
 
@@ -355,5 +354,27 @@ func (g *Game) ReturnToMenu() {
 
 	for i := range g.counts {
 		g.counts[i].Store(0)
+	}
+}
+
+func (camera *Camera) Clamp(g *Game) {
+	b := g.worldMap.Bounds()
+	mapW, mapH := float64(b.Dx()), float64(b.Dy())
+
+	camera.zoom = math.Max(math.Min(float64(screenWidth)/mapW, float64(screenHeight)/mapH), math.Min(13.0, camera.zoom))
+
+	halfViewW := float64(screenWidth) / (2 * camera.zoom)
+	halfViewH := float64(screenHeight) / (2 * camera.zoom)
+
+	if mapW <= halfViewW*2 {
+		camera.x = mapW / 2
+	} else {
+		camera.x = math.Max(halfViewW, math.Min(mapW-halfViewW, camera.x))
+	}
+
+	if mapH <= halfViewH*2 {
+		camera.y = mapH / 2
+	} else {
+		camera.y = math.Max(halfViewH, math.Min(mapH-halfViewH, camera.y))
 	}
 }
