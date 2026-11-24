@@ -157,6 +157,14 @@ func UpdateMenu(g *Game) {
 }
 
 func UpdateGame(g *Game) {
+	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		mx, my := ebiten.CursorPosition()
+		if (image.Point{X: mx, Y: my}).In(backButtonRect()) {
+			g.ReturnToMenu()
+			return
+		}
+	}
+
 	moveSpeed := 8.0 / camera.zoom
 
 	if ebiten.IsKeyPressed(ebiten.KeyArrowLeft) {
@@ -254,11 +262,22 @@ func DrawGame(g *Game, screen *ebiten.Image) {
 		DrawAgent(agent, screen)
 	}
 
+	r := backButtonRect()
+	vector.FillRect(screen,
+		float32(r.Min.X), float32(r.Min.Y),
+		float32(r.Dx()), float32(r.Dy()),
+		color.RGBA{R: 40, G: 40, B: 40, A: 220}, false)
+	vector.StrokeRect(screen,
+		float32(r.Min.X), float32(r.Min.Y),
+		float32(r.Dx()), float32(r.Dy()),
+		1, color.White, false)
+	ebitenutil.DebugPrintAt(screen, "< Menu", r.Min.X+14, r.Min.Y+4)
+
 	perf := fmt.Sprintf("TPS: %0.2f\nFPS: %0.2f", ebiten.ActualTPS(), ebiten.ActualFPS())
 	ebitenutil.DebugPrint(screen, perf)
 
 	if g.eradicated {
-		str := fmt.Sprintf("The infection has been eradicated!")
+		str := "The infection has been eradicated!"
 		ebitenutil.DebugPrintAt(screen, str, screenWidth/2-100, screenHeight/2)
 	}
 
@@ -313,4 +332,28 @@ func (g *Game) Draw(screen *ebiten.Image) {
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
 	return outsideWidth, outsideHeight
+}
+
+func backButtonRect() image.Rectangle {
+	const (
+		backBtnW   = 80
+		backBtnH   = 24
+		backBtnPad = 10
+	)
+	x0 := screenWidth - backBtnW - backBtnPad
+	y0 := backBtnPad
+	return image.Rect(x0, y0, x0+backBtnW, y0+backBtnH)
+}
+
+func (g *Game) ReturnToMenu() {
+	g.started = false
+	g.eradicated = false
+	g.iterations = 0
+	g.world = nil
+	g.worldMap = nil
+	g.agents = nil
+
+	for i := range g.counts {
+		g.counts[i].Store(0)
+	}
 }
